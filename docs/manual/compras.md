@@ -76,6 +76,16 @@ Al abrirlo, el visor enseña primero el PDF y después las pestañas «📷 Foto
 Si la diferencia es solo una lectura torcida de la foto, pulsa **«✓ Dar por bueno»** y pasa a 🟢. Si de verdad
 faltó mercancía o hubo devolución, corrige las líneas como siempre y pide el abono al proveedor.
 
+## Un proveedor de mercancía que no lleva albarán (18-11-2026)
+
+Algunos proveedores compran como mercancía (cuenta 600000000) pero no van por albarán: la uva de Dalt Turó o de
+Serveis i Desenvolupament Insular llega con una sola factura al año, y esa factura cita un «albarán» que no existe
+como papel. Hasta ahora salían en la pestaña Conciliación como «Falta», con un importe que nunca iba a entrar.
+
+Para quitarlos: pestaña **Proveedores**, columna **«Sin albaranes»**, clic sobre el «No» del proveedor hasta que
+ponga «🚫 Sí». Desde ese momento sus facturas no cuentan en Conciliación ni en el filtro «mercancía» del Cuadre.
+La cuenta de gasto no se toca. Si un día empieza a mandar albaranes, otro clic lo devuelve.
+
 ## Repartir una factura entre centros con cuentas de gasto distintas
 
 Desde el 03-11-2026, en el **reparto por centro de coste** (dentro de la factura) cada línea lleva su propio

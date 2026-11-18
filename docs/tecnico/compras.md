@@ -377,7 +377,11 @@ los modelos 111/115). La conexión con el banco se explica en
   (proveedores con cuenta 600000000) se busca entre los albaranes cargados. «✓ Sí» = cruza por número. «≈ Revisar»
   = el número no coincide del todo pero se parece (dos caracteres de diferencia como mucho) y cuadran al menos 3 de
   4 datos (proveedor, importe ±0,02, fecha ±7 días, centro). «⚠️ Falta» = no está. «✔ dar por bueno» guarda en
-  `compras_concil_confirmada`. Se calcula al abrir la pestaña, no antes.
+  `compras_concil_confirmada`. Se calcula al abrir la pestaña, no antes. Quedan fuera también los proveedores con
+  `compras_proveedor.sin_albaranes = true` (v90, 18-11-2026): mercancía que no lleva albarán (compras de uva a Dalt
+  Turó o Serveis i Desenvolupament Insular, una factura al año cuyo texto cita un «albarán»). Se marca en la pestaña
+  Proveedores (columna «Sin albaranes») y la vista `compras_cuadre` lo descuenta de `mercancia`. La cuenta de gasto
+  no se toca: sigue siendo 600000000 para A3.
 - **Cuadre** (vista `compras_cuadre`): total de albaranes frente a total facturado por proveedor y mes. Tolerancia
   del 2 % o 5 €. Si cuadra, no hace falta mirar la factura con lupa. Los internos (Bodega, Producción) no facturan:
   su columna Facturas es 0 a propósito.
@@ -494,6 +498,7 @@ de **Pedidos** (`pedidos_cotejar`), que es otra cosa.
 | 01-09-2026 | Conciliación solo de mercancía (600000000) y cruces «probables» que se pueden dar por buenos. | El objetivo es que no se escape ningún albarán del coste, no cuadrar al céntimo. |
 | 02-09-2026 | La secuencia de Compras numera **desde 2000**. La serie por debajo de 2000 es de administración (apuntes manuales en A3), y el import de A3 (`hash a3-import-*`) nunca se exporta. | Regla de dirección tras una contaminación del fichero con números de la serie manual. |
 | 03-09-2026 | Pestaña Cuadre por proveedor y mes. | Más barato que reprocesar todas las facturas para sacar sus albaranes. |
+| 18-11-2026 | Marca «Sin albaranes» por proveedor: fuera de la conciliación y del filtro mercancía del Cuadre. | Dalt Turó y Serveis i Desenv. Insular (uva, 600000000) salían como «Falta» con 43.536 € que nunca iban a entrar; cambiarles la cuenta rompería A3. |
 | 04-09 / 29-09-2026 | `sbAll` pagina con `Content-Range`, en paralelo, sin caché. | Supabase corta a 1.000 filas sin avisar (Productos se quedaba en 1.000 de 2.140). Hoy `db_max_rows` está en 10.000, pero el código no depende de eso. |
 | 10-09-2026 | No se crea un proveedor con un CIF español inválido. | Un mismo proveedor llegó a tener 12 fichas por lecturas malas del CIF. |
 | 15-09-2026 | Ingesta v3: ZIP, enlaces PDF y rescate de mensajes movidos. Partir los PDF con varias facturas. | Coca-Cola manda ZIP; NuestraFactura manda enlace; algunos mandan un PDF con todas las facturas del periodo. |
