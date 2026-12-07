@@ -1052,8 +1052,12 @@ async function refreshVentasRatios() {
     const rows = await fetchVentasRatios();
     if (!rows || !D) return; // sin conexión → se mantienen las 700 de Contabilidad
     const prev = (D.canales || []).join(',');
-    // fuera las 700* de Contabilidad (menos las de mercado interno), dentro las de Ratios
-    D.pyg = D.pyg.filter(r => !(String(r.cuenta).startsWith('700') && !MI_CUENTAS.includes(r.cuenta))).concat(rows);
+    // fuera las 700* de Contabilidad (menos las de mercado interno), dentro las de Ratios.
+    // Solo en los canales que Ratios cubre (07-12-2026, pedido de Luis): una venta
+    // fuera de Ágora (p. ej. canal GENÉRICO en A3) no está en Ratios y debe seguir
+    // viéndose en su cuenta 700.
+    const canalesRatios = new Set(rows.map(r => r.canal));
+    D.pyg = D.pyg.filter(r => !(String(r.cuenta).startsWith('700') && !MI_CUENTAS.includes(r.cuenta) && canalesRatios.has(r.canal))).concat(rows);
     D.canales = [...new Set(D.pyg.map(r => r.canal).filter(Boolean))].sort();
     D.ventasRatios = true;
     if (D.canales.join(',') !== prev) buildToolbar();
