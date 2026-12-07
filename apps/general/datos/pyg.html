@@ -784,8 +784,9 @@ async function refreshVentasRatios() {
 // Pedido de Luis: el presupuesto de ingresos válido es el de Ratios (tabla
 // `presupuesto`, diario centro × familia, el que mantienen Luis/Patricia por
 // Excel). El que traía el PyG (hoja PRESUPUESTO del Excel de A3) se había quedado atrás y los totales
-// no cuadraban. Aquí se sustituyen TODAS las cuentas 7xx del presupuesto
-// (menos las de mercado interno) por las de Ratios; las 6xx se mantienen.
+// no cuadraban. Aquí se sustituyen las cuentas 700 de ventas del presupuesto
+// (menos las de mercado interno) por las de Ratios; las 6xx y el resto de 7xx
+// (ventas internas, subvenciones, 755…) se mantienen.
 async function fetchPresupuestoRatios() {
   const anio = new Date().getFullYear();
   let all = [], off = 0;
@@ -814,7 +815,7 @@ async function refreshPresupuestoRatios() {
     const rows = await fetchPresupuestoRatios();
     if (!rows || !D) return; // sin conexión → se queda el presupuesto que venía
     const prev = (D.canales || []).join(',');
-    const base = (D.pre || []).filter(r => !(String(r.cuenta).startsWith('7') && !MI_CUENTAS.includes(r.cuenta)));
+    const base = (D.pre || []).filter(r => !(String(r.cuenta).startsWith('700') && !MI_CUENTAS.includes(r.cuenta)));
     D.pre = base.concat(rows);
     D.pptoRatios = true;
     // canales que solo existen en el presupuesto (p. ej. TIENDA sin ventas aún)
