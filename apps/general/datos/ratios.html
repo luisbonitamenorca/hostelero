@@ -1737,7 +1737,7 @@ const DB = {
 <script>
 // app.js — Lógica principal · Ratios Food Cost · Bonita Menorca
 // Versión del build: visible en la barra lateral y en consola para diagnosticar cachés.
-const APP_VERSION = '2026-11-13.2'; // Fechas futuras (OCR) no mandan en el acumulado/stock de Semanal ni en «Estado de los datos» · Filtro «Restaurantes»: los 4 restaurantes juntos en General, Semanal, Subfamilia, Control, Ventas, Compras, Salarios, Personal, Comensales y Valoraciones
+const APP_VERSION = '2026-12-07.1'; // Ingresos negativos (abonos) en rojo en vez de guion · Fechas futuras (OCR) no mandan en el acumulado/stock de Semanal ni en «Estado de los datos» · Filtro «Restaurantes»: los 4 restaurantes juntos en General, Semanal, Subfamilia, Control, Ventas, Compras, Salarios, Personal, Comensales y Valoraciones
 console.log('Ratios Food Cost · build', APP_VERSION);
 
 // ── Corte Dijit → App Compras ────────────────────────────────────
@@ -1851,6 +1851,10 @@ const _nf2 = new Intl.NumberFormat('es-ES', {minimumFractionDigits:2, maximumFra
 const _nf0 = new Intl.NumberFormat('es-ES', {minimumFractionDigits:0,  maximumFractionDigits:2, useGrouping:'always'});
 const _nfInt = new Intl.NumberFormat('es-ES', {maximumFractionDigits:0, useGrouping:'always'});
 const fmt   = n => _nf2.format(n||0);
+// Importe de ingresos para celdas: guion solo si es cero; los negativos (abonos
+// que superan las ventas del periodo, p. ej. Bodega nov-2026) se ven en rojo en
+// vez de desaparecer (07-12-2026).
+const fmtIng = v => Math.abs(v||0) < 0.005 ? '—' : (v < 0 ? `<span style="color:#A32D2D">−€${_nf2.format(-v)}</span>` : '€' + _nf2.format(v));
 const fmt2  = n => _nf2.format(n||0);
 const fmtN  = n => _nf0.format(n||0);
 const fmtInt= n => _nfInt.format(Math.round(n||0));
@@ -3475,21 +3479,21 @@ function renderDashboard() {
       const i=mesMap[k].i, i25=mesMap[k].i25, p=mesMap[k].p, n=mesMap[k].n, pn=mesMap[k].pn;
       return `<tr>
         <td>${kLbl(k)}</td>
-        <td class="tr">${i>0?'€'+fmt(i):'—'}</td>
+        <td class="tr">${fmtIng(i)}</td>
         <td class="tr">${p>0?'€'+fmt(p):'—'}</td>
         ${devPos(i,p)}${pctPos(i,p)}
-        <td class="tr" style="color:#7A848C">${i25>0?'€'+fmt(i25):'—'}</td>
+        <td class="tr" style="color:#7A848C">${fmtIng(i25)}</td>
         ${devPos(i,i25)}${pctPos(i,i25)}
       </tr>`;
     }).join('');
 
-    document.getElementById('tf-ivp-ing').textContent  = totI>0?'€'+fmt(totI):'—';
+    document.getElementById('tf-ivp-ing').innerHTML    = fmtIng(totI);
     document.getElementById('tf-ivp-ppto').textContent = totP>0?'€'+fmt(totP):'—';
     document.getElementById('tf-ivp-dev').innerHTML    = devPos(totI,totP).replace(/<\/?td[^>]*>/g,'');
     document.getElementById('tf-ivp-dev').className    = 'tr';
     document.getElementById('tf-ivp-pct').innerHTML    = pctPos(totI,totP).replace(/<\/?td[^>]*>/g,'');
     document.getElementById('tf-ivp-pct').className    = 'tr';
-    document.getElementById('tf-ivp-ing25').textContent= totI25>0?'€'+fmt(totI25):'—';
+    document.getElementById('tf-ivp-ing25').innerHTML  = fmtIng(totI25);
     document.getElementById('tf-ivp-dev25').innerHTML  = devPos(totI,totI25).replace(/<\/?td[^>]*>/g,'');
     document.getElementById('tf-ivp-dev25').className  = 'tr';
     document.getElementById('tf-ivp-pct25').innerHTML  = pctPos(totI,totI25).replace(/<\/?td[^>]*>/g,'');
@@ -3528,10 +3532,10 @@ function renderDashboard() {
     document.getElementById('tb-ivp-centros').innerHTML = centroRows.map(({ct,i,p,i25,n,pn}) => `
       <tr style="background:#F8F9F6">
         <td><span class="pill ${CPILL[ct]||'b-gray'}">${ct}</span></td>
-        <td class="tr">${i>0?'€'+fmt(i):'—'}</td>
+        <td class="tr">${fmtIng(i)}</td>
         <td class="tr">${p>0?'€'+fmt(p):'—'}</td>
         ${devPos(i,p)}${pctPos(i,p)}
-        <td class="tr" style="color:#7A848C">${i25>0?'€'+fmt(i25):'—'}</td>
+        <td class="tr" style="color:#7A848C">${fmtIng(i25)}</td>
         ${devPos(i,i25)}${pctPos(i,i25)}
       </tr>
     `).join('');
@@ -4189,7 +4193,7 @@ function renderControlProd() {
     const stkAlerta = isStockAnomalo(r.stockMes);
     return `<tr>
       <td><span class="badge b-gray">${MESES[r.mes]||r.mes}</span></td>
-      <td class="tr">${r.ing>0?'€'+fmt(r.ing):'—'}</td>
+      <td class="tr">${fmtIng(r.ing)}</td>
       <td class="tr">${r.gas>0?'€'+fmt(r.gas):'—'}</td>
       <td class="tr">${r.fc!=null?`<span style="color:${fcCol};font-weight:500">${fmtPct(r.fc)}</span>`:'—'}</td>
       <td class="tr">${r.cantV>0?fmtN(r.cantV):'—'}</td>
@@ -9645,7 +9649,7 @@ function renderSalarios() {
       <td class="tr" style="background:${BG_SAL};color:${colDifNom(r.difNom)};font-size:11px">${fmtSigno(r.difNomPct, false)}</td>
       <td class="tr" style="background:${BG_RAT}">${r.ratio!=null?`<span style="color:${ratioCol};font-weight:500">${fmtPct(r.ratio)}</span>`:'—'}</td>
       <td class="tr" style="background:${BG_RAT}">${r.ratioP!=null?`<span style="color:${ratioPCol};font-weight:500">${fmtPct(r.ratioP)}</span>`:'—'}</td>
-      <td class="tr" style="background:${BG_ING}">${r.ing>0?'€'+fmt(r.ing):'—'}</td>
+      <td class="tr" style="background:${BG_ING}">${fmtIng(r.ing)}</td>
       <td class="tr" style="background:${BG_ING};color:#666">${r.ingP>0?'€'+fmt(r.ingP):'—'}</td>
       <td class="tr" style="background:${BG_ING};color:${colDifIng(r.difIng)};font-size:11px">${fmtSigno(r.difIng, true)}</td>
       <td class="tr" style="background:${BG_ING};color:${colDifIng(r.difIng)};font-size:11px">${fmtSigno(r.difIngPct, false)}</td>
@@ -10446,9 +10450,9 @@ function renderComensales() {
       <td class="tr">${v26?fmt(v26):'—'}</td>
       <td class="tr" style="color:${dev>=0?'#5E7D5A':'#A32D2D'}">${v25||v26?`${dev>=0?'+':''}${fmt(dev)}`:'—'}</td>
       <td class="tr">${pct!==null?`<span style="color:${pct>=0?'#5E7D5A':'#A32D2D'}">${pct>=0?'+':''}${(pct*100).toFixed(1)}%</span>`:'—'}</td>
-      <td class="tr">${ingK>0?'€'+fmt(ingK):'—'}</td>
+      <td class="tr">${fmtIng(ingK)}</td>
       <td class="tr">${tmK!==null?'€'+fmt(tmK):'—'}</td>
-      <td class="tr" style="color:#7A848C">${ingK25>0?'€'+fmt(ingK25):'—'}</td>
+      <td class="tr" style="color:#7A848C">${fmtIng(ingK25)}</td>
       <td class="tr" style="color:#7A848C">${tmK25!==null?'€'+fmt(tmK25):'—'}</td>
     </tr>`;
   }).join('') || '<tr><td colspan="9" style="text-align:center;color:#aaa;padding:20px">Sin datos</td></tr>';
@@ -10458,9 +10462,9 @@ function renderComensales() {
     <td class="tr">${fmt(tot26)}</td>
     <td class="tr" style="color:${totDev>=0?'#5E7D5A':'#A32D2D'}">${totDev>=0?'+':''}${fmt(totDev)}</td>
     <td class="tr">${totPct!==null?`<span style="color:${totPct>=0?'#5E7D5A':'#A32D2D'}">${totPct>=0?'+':''}${(totPct*100).toFixed(1)}%</span>`:'—'}</td>
-    <td class="tr">${baseSum26>0?'€'+fmt(baseSum26):'—'}</td>
+    <td class="tr">${fmtIng(baseSum26)}</td>
     <td class="tr">${ticketMedio!==null?'€'+fmt(ticketMedio):'—'}</td>
-    <td class="tr" style="color:#7A848C">${baseSum25>0?'€'+fmt(baseSum25):'—'}</td>
+    <td class="tr" style="color:#7A848C">${fmtIng(baseSum25)}</td>
     <td class="tr" style="color:#7A848C">${ticketMedio25!==null?'€'+fmt(ticketMedio25):'—'}</td>
   </tr>`;
 
