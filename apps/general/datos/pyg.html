@@ -574,7 +574,7 @@ function processWorkbook(buffer, source) {
     renderConcilBanner();
     // Refrescos en vivo desde Ratios (secuenciales para no competir por D.pyg):
     // ventas 700 con el centro correcto + mercado interno.
-    (async () => { await refreshVentasRatios(); await refreshMercadoInterno(); })();
+    (async () => { await refreshVentasRatios(); await refreshMercadoInterno(); await refreshPresupuestoRatios(); })();
     const now = new Date();
     setStatus('ok', `Actualizado ${now.toLocaleDateString('es-ES')} ${now.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`);
   } catch(err) {
@@ -737,7 +737,7 @@ async function refreshMercadoInterno() {
 const VENTA_FAM_CUENTA = {
   'COMIDA':'700000200', 'VINO':'700000100', 'BEBIDAS':'700000300',
   'ALCOHOLES':'700000400', 'VINO EXT':'700000500', 'VISITAS':'700000600',
-  'VARIOS':'700000700', 'ENVIOS':'700000700'
+  'VARIOS':'700000700', 'ENVIOS':'700000700', 'HELADOS':'700000700'
 };
 const VENTA_CUENTA_DESC = {
   '700000000':'VENTAS', '700000100':'VENTAS VINO', '700000200':'VENTAS COMIDA',
@@ -778,6 +778,50 @@ async function refreshVentasRatios() {
     if (D.canales.join(',') !== prev) buildToolbar();
     refresh();
   } catch(e) { /* silencioso: las ventas se quedan con el A3 */ }
+}
+
+// ---- PRESUPUESTO DE INGRESOS EN VIVO DESDE RATIOS (07-12-2026) ----
+// Pedido de Luis: el presupuesto de ingresos válido es el de Ratios (tabla
+// `presupuesto`, diario centro × familia, el que mantienen Luis/Patricia por
+// Excel). El que traía el PyG (hoja PRESUPUESTO del Excel de A3) se había quedado atrás y los totales
+// no cuadraban. Aquí se sustituyen TODAS las cuentas 7xx del presupuesto
+// (menos las de mercado interno) por las de Ratios; las 6xx se mantienen.
+async function fetchPresupuestoRatios() {
+  const anio = new Date().getFullYear();
+  let all = [], off = 0;
+  while (true) {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/presupuesto?select=centro,familia,importe,mes&fecha=gte.${anio}-01-01&fecha=lte.${anio}-12-31&limit=1000&offset=${off}`, { headers: sbHeaders() });
+    if (!r.ok) return null;
+    const d = await r.json();
+    all = all.concat(d);
+    if (d.length < 1000) break;
+    off += 1000;
+  }
+  if (!all.length) return null;
+  const acc = {}; // 'cuenta|canal' -> {cuenta,canal,mensual[12]}
+  const ensure = (c, canal) => { const k = c+'|'+canal; if (!acc[k]) acc[k] = {cuenta:c, canal, mensual:new Array(12).fill(0)}; return acc[k]; };
+  all.forEach(g => {
+    const fam = (g.familia || '').toUpperCase().trim();
+    const cuenta = VENTA_FAM_CUENTA[fam] || '700000000';
+    const canal = normalizeCanal(g.centro);
+    const mi = Math.min(11, Math.max(0, (parseInt(g.mes, 10) || 1) - 1));
+    ensure(cuenta, canal).mensual[mi] += parseFloat(g.importe) || 0;
+  });
+  return Object.values(acc).map(r => ({ cuenta:r.cuenta, desc:VENTA_CUENTA_DESC[r.cuenta]||'VENTAS', canal:r.canal, mensual:r.mensual, total:r.mensual.reduce((a,b)=>a+b,0) }));
+}
+async function refreshPresupuestoRatios() {
+  try {
+    const rows = await fetchPresupuestoRatios();
+    if (!rows || !D) return; // sin conexión → se queda el presupuesto que venía
+    const prev = (D.canales || []).join(',');
+    const base = (D.pre || []).filter(r => !(String(r.cuenta).startsWith('7') && !MI_CUENTAS.includes(r.cuenta)));
+    D.pre = base.concat(rows);
+    D.pptoRatios = true;
+    // canales que solo existen en el presupuesto (p. ej. TIENDA sin ventas aún)
+    D.canales = [...new Set(D.pyg.map(r => r.canal).concat(rows.map(r => r.canal)).filter(Boolean))].sort();
+    if (D.canales.join(',') !== prev) buildToolbar();
+    refresh();
+  } catch(e) { /* silencioso: el presupuesto se queda como venía */ }
 }
 
 // ---- ADMIN MODAL ----
