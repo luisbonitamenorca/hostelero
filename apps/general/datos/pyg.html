@@ -274,7 +274,8 @@ select,input[type=password],input[type=text]{font-family:inherit}
       <button class="tab" onclick="showTab('evolucion',this)">📈 Evolución mensual</button>
       <button class="tab" onclick="showTab('balance',this)">⚖️ Balance</button>
       <button class="tab" onclick="showTab('tesoreria',this)">💶 Tesorería</button>
-      <button class="tab" onclick="showTab('pool',this)">🏦 Pool bancario</button>
+      <button class="tab" onclick="showTab('pool',this)">🏦 Pool Bonita</button>
+      <button class="tab" onclick="showTab('poolbini',this)">🏦 Pool Binifadet</button>
     </nav>
     <div class="side-foot">
       <div class="side-status">
@@ -477,6 +478,17 @@ select,input[type=password],input[type=text]{font-family:inherit}
         <div class="tbl-wrap"><table class="pyg" id="tbl-pool-cuotas"></table></div>
       </div>
       <div id="pool-note" style="font-size:11px;color:var(--muted);text-align:right;margin-top:4px"></div>
+    </div>
+
+    <!-- POOL BINIFADET -->
+    <div id="tab-poolbini" class="section">
+      <div class="metrics" id="poolbini-metrics" style="grid-template-columns:repeat(4,minmax(0,1fr))"></div>
+      <div class="card" style="margin-top:4px">
+        <div class="card-title">Pool bancario Bodegas Binifadet</div>
+        <div class="card-sub" id="poolbini-sub">Préstamos y pólizas; cuotas anuales (capital + intereses). Pólizas por su límite contratado.</div>
+        <div class="tbl-wrap"><table class="pyg" id="tbl-poolbini"></table></div>
+      </div>
+      <div id="poolbini-note" style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5"></div>
     </div>
   </div><!-- /content -->
 
@@ -895,7 +907,7 @@ function checkAdminReady() {
 
 // Reconoce el CONCEPTO de una hoja por su contenido (no por el nombre), para
 // que valga aunque venga con cualquier título (p. ej. "16 Sumas y saldos").
-const HOJAS_CANON = ['SUMAS Y SALDOS','POR PROVEEDOR','NOMINAS','PRESUPUESTO','PLAN DE CUENTAS','POOL BANCARIO','TESORERIA','MERCADO INTERNO'];
+const HOJAS_CANON = ['SUMAS Y SALDOS','POR PROVEEDOR','NOMINAS','PRESUPUESTO','PLAN DE CUENTAS','POOL BANCARIO','POOL BINIFADET','TESORERIA','MERCADO INTERNO'];
 function classifySheet(ws) {
   const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
   let H = null;
@@ -907,6 +919,7 @@ function classifySheet(ws) {
   const has = k => H.some(h => h.includes(k));
   if (has('CENTRO DE TRABAJO') || has('NOMBRE TRABAJADOR')) return 'NOMINAS';
   if (has('ID GRUPO CUENTAS') || has('TIPO CUENTA')) return 'PLAN DE CUENTAS';
+  if (has('CONSTITUCION') && has('CAPITAL PENDIENTE')) return 'POOL BINIFADET';
   if (has('PRESTAMO') || has('CAPITAL PENDIENTE')) return 'POOL BANCARIO';
   if (has('EJERCICIO') && has('CANAL') && has('CUENTA')) return 'SUMAS Y SALDOS';
   if (has('NOMBRE PROVEEDOR') || (has('PROVEEDOR') && has('BASE'))) return 'POR PROVEEDOR';
@@ -1006,6 +1019,7 @@ function parseWorkbook(wb) {
   const sheetPRE = findSheet(wb, ['PRESUPUESTO','BUDGET']);
   const sheetPDC = findSheet(wb, ['PLAN DE CUENTAS','PLAN_CUENTAS','PDC']);
   const sheetPOOL = findSheet(wb, ['POOL BANCARIO','POOL_BANCARIO','POOL']);
+  const sheetPOOLB = findSheet(wb, ['POOL BINIFADET','POOL_BINIFADET']);
   const sheetTES  = findSheet(wb, ['TESORERIA','TESORERÍA','TES']);
   const sheetPROV = findSheet(wb, ['POR PROVEEDOR','POR_PROVEEDOR','PROVEEDORES','GASTOS POR PROVEEDOR']);
   const sheetMI   = findSheet(wb, ['MERCADO INTERNO','MERCADO_INTERNO']);
@@ -1027,6 +1041,7 @@ function parseWorkbook(wb) {
   const balanceRows = parseSumasYSaldosBalance(wb.Sheets[sheetSyS]);
   const pre = sheetPRE ? parsePresupuesto(wb.Sheets[sheetPRE]) : null;
   const pool = sheetPOOL ? parsePool(wb.Sheets[sheetPOOL]) : null;
+  const poolBini = sheetPOOLB ? parsePoolBinifadet(wb.Sheets[sheetPOOLB]) : null;
   const tes  = sheetTES  ? parseTesoreria(wb.Sheets[sheetTES])  : null;
   const provData = sheetPROV ? parsePorProveedor(wb.Sheets[sheetPROV]) : null;
   const prov      = provData ? provData.prov  : null;
@@ -1035,7 +1050,7 @@ function parseWorkbook(wb) {
   const canales = [...new Set(pyg.map(r=>r.canal).filter(Boolean))].sort();
   const saldoCuenta = saldoPorCuenta(wb.Sheets[sheetSyS]);
 
-  return {pyg, pre, pdc, canales, balanceRows, pool, tes, prov, provIndex, saldoCuenta};
+  return {pyg, pre, pdc, canales, balanceRows, pool, poolBini, tes, prov, provIndex, saldoCuenta};
 }
 
 // Parser específico para Balance: cuentas 1-5, sin invertir signo.
@@ -1132,6 +1147,56 @@ function parsePool(ws) {
   }
 
   return { tablaCapital, tablaCuotas, note };
+}
+
+// Parser Pool Bancario BINIFADET: UNA tabla con préstamos y pólizas.
+// Cabecera: TIPO, ENTIDAD, OBSERVACIONES (referencia), CONSTITUCION, VENCIMIENTO,
+// IMPORTE, CAPITAL PENDIENTE <fecha>, <año>, <año>… (cuotas capital+intereses).
+// Termina en la fila "CUOTAS" (total) y después vienen las notas ("Notas:" + texto).
+function parsePoolBinifadet(ws) {
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+  const up = v => v == null ? '' : String(v).toUpperCase().trim();
+  let hi = -1;
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
+    const r = rows[i] || [];
+    if (up(r[0]) === 'TIPO' && r.some(c => up(c).includes('CAPITAL PENDIENTE'))) { hi = i; break; }
+  }
+  if (hi < 0) return null;
+  const headers = rows[hi].map(v => up(v));
+  const idx = {
+    tipo: 0,
+    entidad: headers.findIndex(h => h === 'ENTIDAD'),
+    ref: headers.findIndex(h => h.includes('OBSERV') || h.includes('REFER') || h.includes('PRESTAMO')),
+    constitucion: headers.findIndex(h => h.includes('CONSTITU')),
+    vencimiento: headers.findIndex(h => h.includes('VENC')),
+    importe: headers.findIndex(h => h === 'IMPORTE'),
+    capital: headers.findIndex(h => h.includes('CAPITAL PENDIENTE')),
+  };
+  const anios = [];
+  headers.forEach((h, i) => { const m = h.match(/(19|20)\d\d/); if (m && !h.includes('CAPITAL') && (h.length <= 4 || h.includes('CUOTA'))) anios.push({ anio: m[0], idx: i }); });
+  const fechaCapital = (headers[idx.capital] || '').replace('CAPITAL PENDIENTE', '').trim();
+  const data = [], notas = [];
+  let enNotas = false;
+  for (let r = hi + 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.every(v => v == null || v === '')) continue;
+    const tipo = up(row[0]);
+    if (enNotas) { if (row[0] != null) notas.push(String(row[0]).trim()); continue; }
+    if (tipo.startsWith('NOTA')) { enNotas = true; continue; }
+    if (tipo === 'CUOTAS' || tipo === 'TOTAL' || tipo.startsWith('CAPITAL')) continue; // total: se recalcula
+    if (idx.entidad >= 0 && row[idx.entidad] == null) continue;
+    data.push({
+      tipo: row[0] != null ? String(row[0]).trim() : '',
+      entidad: row[idx.entidad] != null ? String(row[idx.entidad]).trim() : '',
+      ref: idx.ref >= 0 && row[idx.ref] != null ? String(row[idx.ref]).trim() : '',
+      constitucion: idx.constitucion >= 0 ? row[idx.constitucion] : null,
+      vencimiento: idx.vencimiento >= 0 ? row[idx.vencimiento] : null,
+      importe: parseFloat(row[idx.importe]) || 0,
+      capital: parseFloat(row[idx.capital]) || 0,
+      cuotas: anios.map(a => parseFloat(row[a.idx]) || 0),
+    });
+  }
+  return { data, anios: anios.map(a => a.anio), fechaCapital, notas };
 }
 
 function parseTesoreria(ws) {
@@ -1625,6 +1690,7 @@ function showTab(id, btn) {
   if (id === 'balance')   buildBalance();
   if (id === 'tesoreria') buildTesoreria();
   if (id === 'pool')      buildPool();
+  if (id === 'poolbini')  buildPoolBini();
 }
 
 // ---- REFRESH ----
@@ -3096,6 +3162,86 @@ function buildPool() {
   renderPoolTabla(pool.tablaCuotas,  'tbl-pool-cuotas');
 
   document.getElementById('pool-note').textContent = pool.note || '';
+}
+
+// =============================================================
+// POOL BANCARIO BINIFADET
+// =============================================================
+function fmtFechaExcel(v) {
+  if (v == null || v === '') return '';
+  if (v instanceof Date) return v.toLocaleDateString('es-ES');
+  if (typeof v === 'number' && v > 20000 && v < 80000) {
+    const d = XLSX.SSF.parse_date_code(v);
+    return d ? String(d.d).padStart(2,'0') + '/' + String(d.m).padStart(2,'0') + '/' + d.y : String(v);
+  }
+  return String(v);
+}
+function buildPoolBini() {
+  const pool = D && D.poolBini;
+  const metrics = document.getElementById('poolbini-metrics');
+  if (!pool || !pool.data.length) {
+    metrics.innerHTML = '<div style="color:var(--muted);padding:1rem">No hay datos del pool bancario de Binifadet (hoja POOL BINIFADET).</div>';
+    document.getElementById('tbl-poolbini').innerHTML = '';
+    document.getElementById('poolbini-note').innerHTML = '';
+    return;
+  }
+  const rows = pool.data;
+  const sum = f => rows.reduce((s, r) => s + (f(r) || 0), 0);
+  const esPoliza = r => r.tipo.toUpperCase().includes('PÓLIZA') || r.tipo.toUpperCase().includes('POLIZA');
+  const totalImporte = sum(r => r.importe);
+  const totalCapital = sum(r => r.capital);
+  const nPrestamos = rows.filter(r => !esPoliza(r)).length;
+  const nPolizas = rows.filter(esPoliza).length;
+  const nEntidades = [...new Set(rows.map(r => r.entidad.replace(/\s*\d+$/, '').trim()))].length;
+  const anioActual = String(new Date().getFullYear());
+  const cuotasAnio = i => sum(r => r.cuotas[i]);
+  const i0 = pool.anios.indexOf(anioActual) >= 0 ? pool.anios.indexOf(anioActual) : 0;
+  const a0 = pool.anios[i0], a1 = pool.anios[i0 + 1];
+  metrics.innerHTML = `
+    <div class="metric">
+      <div class="m-label">Capital pendiente${pool.fechaCapital ? ' · ' + pool.fechaCapital : ''}</div>
+      <div class="m-value">${fmtK(totalCapital)}</div>
+      <div class="m-delta neu">de ${fmtK(totalImporte)} contratados</div>
+    </div>
+    <div class="metric">
+      <div class="m-label">Operaciones vivas</div>
+      <div class="m-value">${rows.length}</div>
+      <div class="m-delta neu">${nPrestamos} préstamos · ${nPolizas} pólizas · ${nEntidades} entidades</div>
+    </div>
+    <div class="metric">
+      <div class="m-label">Cuotas ${a0 || ''}</div>
+      <div class="m-value" style="color:var(--red)">${a0 ? fmtK(cuotasAnio(i0)) : '—'}</div>
+      <div class="m-delta neu">${a0 === anioActual ? 'Pendientes hasta fin de año' : 'Servicio del año'}</div>
+    </div>
+    <div class="metric">
+      <div class="m-label">Cuotas ${a1 || ''}</div>
+      <div class="m-value" style="color:var(--red)">${a1 ? fmtK(cuotasAnio(i0 + 1)) : '—'}</div>
+      <div class="m-delta neu">Servicio próximo año</div>
+    </div>
+  `;
+  const L = 'text-align:left';
+  let html = '<thead><tr>'
+    + `<th style="${L}">TIPO</th><th style="${L}">ENTIDAD</th><th style="${L}">REFERENCIA</th>`
+    + `<th style="${L}">CONSTITUCIÓN</th><th style="${L}">VENCIMIENTO</th><th>IMPORTE</th>`
+    + `<th>CAPITAL PTE.</th>`
+    + pool.anios.map(a => `<th>${a}</th>`).join('')
+    + '</tr></thead><tbody>';
+  rows.forEach(r => {
+    html += '<tr>'
+      + `<td style="${L}">${r.tipo}</td><td style="${L}">${r.entidad}</td><td style="${L}">${r.ref}</td>`
+      + `<td style="${L}">${fmtFechaExcel(r.constitucion)}</td><td style="${L}">${fmtFechaExcel(r.vencimiento)}</td>`
+      + `<td>${r.importe ? fmt(r.importe) : ''}</td><td>${r.capital ? fmt(r.capital) : ''}</td>`
+      + r.cuotas.map(c => `<td>${c ? fmt(c) : ''}</td>`).join('')
+      + '</tr>';
+  });
+  html += '<tr class="r-total">'
+    + `<td style="${L};font-weight:700">TOTAL</td><td></td><td></td><td></td><td></td>`
+    + `<td style="font-weight:700;background:var(--acc-total)">${fmt(totalImporte)}</td>`
+    + `<td style="font-weight:700;background:var(--acc-total)">${fmt(totalCapital)}</td>`
+    + pool.anios.map((a, i) => `<td style="font-weight:700;background:var(--acc-total)">${fmt(cuotasAnio(i))}</td>`).join('')
+    + '</tr></tbody>';
+  document.getElementById('tbl-poolbini').innerHTML = html;
+  document.getElementById('poolbini-note').innerHTML = (pool.notas || []).map(n => `<div>${n}</div>`).join('');
 }
 
 function resetApp() {
