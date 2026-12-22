@@ -56,3 +56,12 @@ Sin cambio de esquema: `pre_compras_pct` sigue guardando `pct_ext` y `pct_int`; 
 `setComprasTotal(f,v)` fija ext = total − int (recorta int si supera el total); `setComprasInt(f,v)` mantiene el
 total y ajusta ext (int topado al total). El cálculo de euros (`calcCompras`) y el volcado a `pre_gastos` no cambian.
 No se rellenan porcentajes automáticamente: la referencia real del año base se muestra al lado como guía.
+
+## v3.4 — ratio objetivo de compras de Producción (22-12-2026)
+`RATIO_INTERNO = { PRODUCCION:{ param:'compras_pct_produccion', cuentaInterna:'600000201', cuentaCompra:'600000200' } }`.
+En `calcCompras('PRODUCCION')` las compras (600000200) = Σ compras internas de comida del resto de centros × % objetivo
+(parámetro de la versión `compras_pct_produccion`, por defecto 90, editable en Compras y en Versiones y ajustes).
+Se suman las compras internas directamente, sin pasar por `ventasInternas()`, para evitar recursión. El resultado
+entra como derivada `origen:'compras'` en Otros gastos, en `filasGastosDerivadas` y en el PyG; el guardado ya
+regeneraba BODEGA y PRODUCCION cuando cambian las compras, y `setParam` añade PRODUCCION cuando cambia su %.
+Bodega sigue con compras a mano en Otros gastos (añadir una entrada en RATIO_INTERNO bastaría para darle ratio).

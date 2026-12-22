@@ -195,7 +195,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v3.3</div>
+      <div class="side-version">Presupuesto · v3.4</div>
     </div>
   </aside>
 
@@ -520,7 +520,9 @@ const CENTROS = ['BODEGA','BINIFADET','TIENDA','TAMARINDOS','TAMARINDOS BAR','TI
 const MS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const MESES = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
 const DOW = ['L','M','X','J','V','S','D'];
-const PARAMS_DEF = [['ss_pct','% Seguridad Social sobre bruto',33],['finiquito_pct','% finiquito sobre coste bruto acumulado',10],['horas_semana','Horas/semana jornada completa',40]];
+const PARAMS_DEF = [['ss_pct','% Seguridad Social sobre bruto',33],['finiquito_pct','% finiquito sobre coste bruto acumulado',10],['horas_semana','Horas/semana jornada completa',40],['compras_pct_produccion','% compras objetivo de Producción sobre sus ventas internas',90]];
+// Centros cuyas compras son un % objetivo sobre sus ventas internas (espejo de las compras internas del resto)
+const RATIO_INTERNO = { PRODUCCION:{ param:'compras_pct_produccion', cuentaInterna:'600000201', cuentaCompra:'600000200', nombre:'Producción' } };
 
 // ───────────────────────────── ESTADO ─────────────────────────────
 let versiones = [], V = null;          // versión activa
@@ -911,6 +913,14 @@ function famInfo(f){ return familias.find(x=>x.familia===f) || {}; }
 // Compras de un centro: {fam:{ext:[13], int:[13]}} y agregado por cuenta {cuenta:[13]}
 function calcCompras(c){
   const out={ fam:{}, cuenta:{}, totExt:Array(13).fill(0), totInt:Array(13).fill(0) };
+  const RI=RATIO_INTERNO[c];
+  if(RI){ // compras = ventas internas del centro × % objetivo (sin pasar por ventasInternas() para no entrar en bucle)
+    const pct=(D.params[RI.param]??90)/100, vi=Array(13).fill(0);
+    CENTROS.forEach(o=>{ if(SIN_COMPRAS_PCT.includes(o)) return; const k=calcCompras(o); if(k.cuenta[RI.cuentaInterna]) for(let m=1;m<=12;m++) vi[m]+=k.cuenta[RI.cuentaInterna][m]; });
+    const ext=Array(13).fill(0); for(let m=1;m<=12;m++){ ext[m]=r2(vi[m]*pct); out.totExt[m]+=ext[m]; }
+    if(ext.some(x=>x)) out.cuenta[RI.cuentaCompra]=ext;
+    out.ventasInternas=vi; return out;
+  }
   if(SIN_COMPRAS_PCT.includes(c)) return out;
   const v=ventasFamMes(c), P=comprasDe(c);
   Object.keys(v).forEach(f=>{
@@ -950,13 +960,22 @@ function renderCompras(){
   const VI=ventasInternas(); const vi=VI[centro]; const tvi=vi?Object.values(vi)[0].reduce((a,b)=>a+b,0):0;
   document.getElementById('com-metrics').innerHTML = `
     <div class="metric"><div class="m-label">Ventas ${V.ejercicio}</div><div class="m-value">${fmt(tv)} €</div><div class="m-delta neu">${centro}</div></div>
-    <div class="metric"><div class="m-label">Compras externas</div><div class="m-value">${fmt(te)} €</div><div class="m-delta neu">${tv?(te/tv*100).toFixed(1)+'% s/ventas':''}</div></div>
+    <div class="metric"><div class="m-label">Compras externas</div><div class="m-value">${fmt(te)} €</div><div class="m-delta neu">${RATIO_INTERNO[centro]?(tvi?(te/tvi*100).toFixed(1)+'% s/ventas internas':''):(tv?(te/tv*100).toFixed(1)+'% s/ventas':'')}</div></div>
     <div class="metric"><div class="m-label">Compras internas</div><div class="m-value">${fmt(ti)} €</div><div class="m-delta neu">${tv?(ti/tv*100).toFixed(1)+'% s/ventas':''}</div></div>
     <div class="metric"><div class="m-label">Ratio compras total</div><div class="m-value">${tv?((te+ti)/tv*100).toFixed(1)+'%':'—'}</div><div class="m-delta neu">externo + interno</div></div>
     <div class="metric"><div class="m-label">${vi?'Ventas internas (espejo)':'Referencia'}</div><div class="m-value">${vi?fmt(tvi)+' €':(REFG?(REFG.aFecha?`real ${REFG.ejercicio} a fecha`:`real ${REFG.ejercicio}`):'—')}</div><div class="m-delta neu">${vi?'suma de compras internas de los centros':'ratio compras/ventas real'}</div></div>`;
   if(sin){
     let h='<thead><tr><th>Concepto</th>'+MS.map(m=>`<th>${m}</th>`).join('')+'<th>Total</th></tr></thead><tbody>';
     if(vi) Object.keys(vi).forEach(cta=>{ h+=`<tr><td>${cta} ${cuentas.find(x=>x.cuenta===cta)?.descripcion||''}</td>${vi[cta].slice(1).map(x=>`<td>${fmt(x)}</td>`).join('')}<td class="acc">${fmt(vi[cta].reduce((a,b)=>a+b,0))}</td></tr>`; });
+    const RI=RATIO_INTERNO[centro];
+    if(RI){
+      const pct=D.params[RI.param]??90, arr=K.cuenta[RI.cuentaCompra]||Array(13).fill(0);
+      document.getElementById('tbl-compras-pct').innerHTML = `<tbody><tr><td class="sub" style="line-height:1.8;white-space:normal">${RI.nombre} vende al resto de centros lo que ellos presupuestan como compras internas (cuenta ${RI.cuentaInterna}). Sus compras a proveedores (cuenta ${RI.cuentaCompra}) son un <b>% objetivo sobre esas ventas internas</b>:&nbsp;
+        <input type="number" class="inp num" step="0.5" style="width:70px" value="${pct}" onchange="setParam('${RI.param}',this.value); renderCompras();"> % &nbsp;·&nbsp; compras ${V.ejercicio}: <b>${fmt(te)} €</b> sobre ventas internas de <b>${fmt(tvi)} €</b></td></tr></tbody>`;
+      h+=`<tr class="r-total"><td>${RI.cuentaCompra} ${cuentas.find(x=>x.cuenta===RI.cuentaCompra)?.descripcion||''} (${pct} %)</td>${arr.slice(1).map(x=>`<td>${fmt(x)}</td>`).join('')}<td class="acc">${fmt(te)}</td></tr>`;
+      document.getElementById('tbl-compras-mes').innerHTML = h+'</tbody>';
+      return;
+    }
     document.getElementById('tbl-compras-pct').innerHTML = `<tbody><tr><td class="sub">${centro}: las compras se presupuestan a mano en <b>Otros gastos</b> (cuentas 600 y 602). ${vi?'Aquí se ven sus ventas internas, calculadas como espejo de las compras internas del resto de centros.':''}</td></tr></tbody>`;
     document.getElementById('tbl-compras-mes').innerHTML = vi ? h+'</tbody>' : '';
     return;
@@ -1480,7 +1499,7 @@ function nuevaTablaConvenio(){
   base.forEach(r=>convenio.push({vigente_desde:fe,nivel:r.nivel,categorias:r.categorias,bruto_mensual:r.bruto_mensual,_dirty:true}));
   markDirty('convenio'); renderConvenio(); toast(`Tabla ${fe} creada: edita los brutos y guarda`);
 }
-function setParam(k,v){ D.params[k]=+v||0; markDirty('params'); CENTROS.forEach(c=>{ if(plantillaDe(c).length) recalcCentros.add(c); }); renderConvenio(); }
+function setParam(k,v){ D.params[k]=+v||0; markDirty('params'); CENTROS.forEach(c=>{ if(plantillaDe(c).length) recalcCentros.add(c); }); Object.keys(RATIO_INTERNO).forEach(c=>{ if(RATIO_INTERNO[c].param===k) recalcCentros.add(c); }); renderConvenio(); }
 function sugerirNombreVersion(){
   const y=+document.getElementById('nv-ejercicio').value, n=document.getElementById('nv-nombre');
   const hay=versiones.filter(v=>v.ejercicio===y).length;

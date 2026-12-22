@@ -41,3 +41,9 @@ Para cada familia escribes el **% total de compras** sobre ventas y, en comida y
 compra a Producción o a Bodega). El % externo, el de proveedores, se calcula solo como diferencia. Al lado ves el
 ratio real del año base como referencia, pero el módulo no lo copia: los porcentajes los pones tú. Los euros por
 mes y cuenta se calculan abajo y, al guardar, pasan al Resumen PyG.
+
+### Producción
+Producción no tiene familias: sus ventas son lo que el resto de centros presupuestan como compras internas de
+comida, y sus compras a proveedores se fijan con un **% objetivo sobre esas ventas internas** (normalmente 90 %).
+El porcentaje se cambia en la propia pestaña Compras de Producción o en Versiones y ajustes. Cada vez que toquéis
+las compras internas de comida en un centro, las ventas y compras de Producción se actualizan solas.
