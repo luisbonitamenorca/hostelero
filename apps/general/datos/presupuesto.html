@@ -195,7 +195,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v3.4</div>
+      <div class="side-version">Presupuesto · v3.5</div>
     </div>
   </aside>
 
@@ -402,7 +402,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     <div class="metrics" id="res-metrics"></div>
     <div class="card">
       <div class="card-title">PyG presupuestado · <span id="res-centro"></span></div>
-      <div class="card-sub">Ventas desde el detalle diario por familia; compras y personal desde sus pestañas; el resto desde Otros gastos. En TODOS se excluye el mercado interno. Clic en un grupo para ver sus cuentas. La columna "Hoja PyG" es la hoja PRESUPUESTO que usa hoy el PyG (referencia).</div>
+      <div class="card-sub">Ventas desde el detalle diario por familia; compras y personal desde sus pestañas; el resto desde Otros gastos. En TODOS se excluye el mercado interno. Clic en un grupo para ver sus cuentas. La columna «Ppto (hoja PyG)» es el presupuesto del año base tal como está en la hoja PRESUPUESTO del PyG, solo como referencia; «Dif» es este presupuesto menos esa referencia.</div>
       <div class="tbl-wrap"><table class="g" id="tbl-resumen"></table></div>
     </div>
   </section>
@@ -1299,21 +1299,23 @@ async function renderResumen(){
   const ventas=agg(Object.keys(P).filter(cta=>cuentaInfo(cta).grupo==='7000')), compras=agg(Object.keys(P).filter(cta=>['6000','6001'].includes(cuentaInfo(cta).grupo))), personal=agg(Object.keys(P).filter(cta=>cuentaInfo(cta).grupo==='6400'));
   const hIng=H?ing.reduce((a,g)=>a+aggH(grupos[g]),0):null, hGas=H?gas.reduce((a,g)=>a+aggH(grupos[g]),0):null;
   document.getElementById('res-metrics').innerHTML=`
-    <div class="metric"><div class="m-label">Ingresos</div><div class="m-value">${fmt(sum(tIng))} €</div><div class="m-delta neu">${H?'hoja PyG '+fmt(hIng):''}</div></div>
-    <div class="metric"><div class="m-label">Gastos</div><div class="m-value">${fmt(sum(tGas))} €</div><div class="m-delta neu">${H?'hoja PyG '+fmt(hGas):''}</div></div>
-    <div class="metric"><div class="m-label">Resultado</div><div class="m-value ${sum(res)>=0?'pos':'neg'}">${fmt(sum(res))} €</div><div class="m-delta neu">${sum(ventas)?(sum(res)/sum(ventas)*100).toFixed(1)+'% s/ventas':''}${H?' · hoja '+fmt(hIng-hGas):''}</div></div>
+    <div class="metric"><div class="m-label">Ingresos</div><div class="m-value">${fmt(sum(tIng))} €</div><div class="m-delta neu">${H?'ppto '+(V.base_ejercicio||V.ejercicio-1)+' hoja PyG '+fmt(hIng):''}</div></div>
+    <div class="metric"><div class="m-label">Gastos</div><div class="m-value">${fmt(sum(tGas))} €</div><div class="m-delta neu">${H?'ppto '+(V.base_ejercicio||V.ejercicio-1)+' hoja PyG '+fmt(hGas):''}</div></div>
+    <div class="metric"><div class="m-label">Resultado</div><div class="m-value ${sum(res)>=0?'pos':'neg'}">${fmt(sum(res))} €</div><div class="m-delta neu">${sum(ventas)?(sum(res)/sum(ventas)*100).toFixed(1)+'% s/ventas':''}${H?' · ppto '+(V.base_ejercicio||V.ejercicio-1)+' '+fmt(hIng-hGas):''}</div></div>
     <div class="metric"><div class="m-label">Ratio compras</div><div class="m-value">${sum(ventas)?(sum(compras)/sum(ventas)*100).toFixed(1)+'%':'—'}</div><div class="m-delta neu">${fmt(sum(compras))} €</div></div>
     <div class="metric"><div class="m-label">Ratio personal</div><div class="m-value">${sum(ventas)?(sum(personal)/sum(ventas)*100).toFixed(1)+'%':'—'}</div><div class="m-delta neu">${fmt(sum(personal))} €</div></div>`;
-  const fila=(label,a,cls,extra='',hv=null)=>`<tr class="${cls}">${label}${a.slice(1).map(v=>`<td>${v?fmt(v):''}</td>`).join('')}<td class="acc">${fmt(sum(a))}</td>${H?`<td class="sub">${hv==null?'':fmt(hv)}</td><td>${hv==null?'':`<span class="${sum(a)-hv>=0?'dv-pos':'dv-neg'}">${sum(a)-hv>0?'+':''}${fmt(sum(a)-hv)}</span>`}</td>`:''}</tr>`;
+  // Columnas: Concepto · Total ejercicio · (presupuesto del año base según hoja PyG · Dif) · meses
+  const fila=(label,a,cls,extra='',hv=null)=>`<tr class="${cls}">${label}<td class="acc">${fmt(sum(a))}</td>${H?`<td class="sub">${hv==null?'':fmt(hv)}</td><td>${hv==null?'':`<span class="${sum(a)-hv>=0?'dv-pos':'dv-neg'}">${sum(a)-hv>0?'+':''}${fmt(sum(a)-hv)}</span>`}</td>`:''}${a.slice(1).map(v=>`<td>${v?fmt(v):''}</td>`).join('')}</tr>`;
   const grupoRows=(lista)=>lista.map(g=>{ const [gid,gd]=g.split('|'), a=agg(grupos[g]), open=resExp[g]; let h=fila(`<td style="cursor:pointer" onclick="resExp['${g}']=!resExp['${g}'];renderResumen()"><span class="chip">${open?'▾':'▸'}</span> <b>${gid}</b> ${gd}</td>`,a,'r-grp','',aggH(grupos[g]));
     if(open) grupos[g].sort().forEach(cta=>{ h+=fila(`<td class="sub">&nbsp;&nbsp;&nbsp;${cta} ${cuentaInfo(cta).descripcion}</td>`,P[cta],'',``,H?(H[cta]?sum(H[cta]):0):null); }); return h; }).join('');
-  let h=`<thead><tr><th>Concepto</th>${MS.map(m=>`<th>${m}</th>`).join('')}<th>Total</th>${H?'<th>Hoja PyG</th><th>Dif</th>':''}</tr></thead><tbody>`;
+  const yb=V.base_ejercicio||(V.ejercicio-1);
+  let h=`<thead><tr><th>Concepto</th><th>Total ${V.ejercicio}</th>${H?`<th title="Hoja PRESUPUESTO del archivo datos.xlsx del módulo PyG: el presupuesto ${yb} que usa hoy el PyG">Ppto ${yb} (hoja PyG)</th><th>Dif</th>`:''}${MS.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>`;
   h+=grupoRows(ing)+fila('<td><b>TOTAL INGRESOS</b></td>',tIng,'r-total','',hIng);
   h+=grupoRows(gas)+fila('<td><b>TOTAL GASTOS</b></td>',tGas,'r-total','',hGas);
   h+=fila('<td><b>RESULTADO</b></td>',res,'r-total',``,H?hIng-hGas:null);
-  h+=`<tr><td class="sub">% resultado s/ventas</td>${MS.map((_,i)=>`<td class="sub">${ventas[i+1]?(res[i+1]/ventas[i+1]*100).toFixed(1)+'%':''}</td>`).join('')}<td class="sub">${sum(ventas)?(sum(res)/sum(ventas)*100).toFixed(1)+'%':''}</td>${H?'<td></td><td></td>':''}</tr>`;
-  h+=`<tr><td class="sub">% compras s/ventas</td>${MS.map((_,i)=>`<td class="sub">${ventas[i+1]?(compras[i+1]/ventas[i+1]*100).toFixed(1)+'%':''}</td>`).join('')}<td class="sub">${sum(ventas)?(sum(compras)/sum(ventas)*100).toFixed(1)+'%':''}</td>${H?'<td></td><td></td>':''}</tr>`;
-  h+=`<tr><td class="sub">% personal s/ventas</td>${MS.map((_,i)=>`<td class="sub">${ventas[i+1]?(personal[i+1]/ventas[i+1]*100).toFixed(1)+'%':''}</td>`).join('')}<td class="sub">${sum(ventas)?(sum(personal)/sum(ventas)*100).toFixed(1)+'%':''}</td>${H?'<td></td><td></td>':''}</tr>`;
+  h+=`<tr><td class="sub">% resultado s/ventas</td><td class="sub">${sum(ventas)?(sum(res)/sum(ventas)*100).toFixed(1)+'%':''}</td>${H?'<td></td><td></td>':''}${MS.map((_,i)=>`<td class="sub">${ventas[i+1]?(res[i+1]/ventas[i+1]*100).toFixed(1)+'%':''}</td>`).join('')}</tr>`;
+  h+=`<tr><td class="sub">% compras s/ventas</td><td class="sub">${sum(ventas)?(sum(compras)/sum(ventas)*100).toFixed(1)+'%':''}</td>${H?'<td></td><td></td>':''}${MS.map((_,i)=>`<td class="sub">${ventas[i+1]?(compras[i+1]/ventas[i+1]*100).toFixed(1)+'%':''}</td>`).join('')}</tr>`;
+  h+=`<tr><td class="sub">% personal s/ventas</td><td class="sub">${sum(ventas)?(sum(personal)/sum(ventas)*100).toFixed(1)+'%':''}</td>${H?'<td></td><td></td>':''}${MS.map((_,i)=>`<td class="sub">${ventas[i+1]?(personal[i+1]/ventas[i+1]*100).toFixed(1)+'%':''}</td>`).join('')}</tr>`;
   document.getElementById('tbl-resumen').innerHTML=h+'</tbody>';
 }
 // Excel completo: PRESUPUESTO (formato PyG), PRESUPUESTO NOMINAS (formato Ratios), PRESUPUESTO INGRESOS (formato Ratios), DIARIO
