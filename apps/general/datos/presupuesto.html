@@ -195,7 +195,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v3.5</div>
+      <div class="side-version">Presupuesto · v3.6</div>
     </div>
   </aside>
 
@@ -402,7 +402,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     <div class="metrics" id="res-metrics"></div>
     <div class="card">
       <div class="card-title">PyG presupuestado · <span id="res-centro"></span></div>
-      <div class="card-sub">Ventas desde el detalle diario por familia; compras y personal desde sus pestañas; el resto desde Otros gastos. En TODOS se excluye el mercado interno. Clic en un grupo para ver sus cuentas. La columna «Ppto (hoja PyG)» es el presupuesto del año base tal como está en la hoja PRESUPUESTO del PyG, solo como referencia; «Dif» es este presupuesto menos esa referencia.</div>
+      <div class="card-sub">Ventas desde el detalle diario por familia; compras y personal desde sus pestañas; el resto desde Otros gastos. En TODOS se excluye el mercado interno. Clic en un grupo para ver sus cuentas. </div>
       <div class="tbl-wrap"><table class="g" id="tbl-resumen"></table></div>
     </div>
   </section>
@@ -1288,7 +1288,7 @@ async function renderResumen(){
   document.getElementById('res-centro').textContent=resCentro;
   document.getElementById('seg-res').innerHTML=['TODOS',...CENTROS].map(c=>`<button class="${c===resCentro?'active':''}" onclick="resCentro='${c}';renderResumen()">${c}</button>`).join('');
   if(!BASEG){ loading(true,'Leyendo PyG…'); try{ await cargarBaseGastos(); CENTROS.forEach(c=>{ if(!Object.keys(gastosDe(c)).length && BASEG.data[c]) recalcGastos(c); }); } finally{ loading(false); } }
-  const P=resCentro==='TODOS'?pygTodos():pygCentro(resCentro), H=hojaPyg(resCentro);
+  const P=resCentro==='TODOS'?pygTodos():pygCentro(resCentro), H=null;   // la hoja PRESUPUESTO del PyG ya no se muestra como referencia (v3.6)
   const sum=a=>a.reduce((x,y)=>x+y,0);
   const grupos={}; Object.keys(P).forEach(cta=>{ const gi=cuentaInfo(cta); (grupos[gi.grupo+'|'+gi.grupo_desc] ||= []).push(cta); });
   const agg=ctas=>{ const a=Array(13).fill(0); ctas.forEach(cta=>{ for(let m=1;m<=12;m++) a[m]+=P[cta][m]; }); return a; };

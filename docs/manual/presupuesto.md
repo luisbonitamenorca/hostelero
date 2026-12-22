@@ -49,6 +49,5 @@ El porcentaje se cambia en la propia pestaña Compras de Producción o en Versio
 las compras internas de comida en un centro, las ventas y compras de Producción se actualizan solas.
 
 ## Resumen PyG: columnas
-«Total 2027» es la suma de los doce meses de este presupuesto. «Ppto 2026 (hoja PyG)» es el presupuesto del
-año base tal como está en la hoja PRESUPUESTO del archivo del módulo PyG, solo como referencia, y «Dif» es la
-diferencia entre ambos. Los meses van a continuación.
+«Total 2027» es la suma de los doce meses de este presupuesto y va la primera; después, los meses. La antigua
+columna «Hoja PyG» (presupuesto del año base en el Excel del PyG) se retiró el 22-12-2026 a petición de Luis.
