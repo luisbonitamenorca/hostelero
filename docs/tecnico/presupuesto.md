@@ -80,3 +80,11 @@ TODOS sin mercado interno, y reutiliza el mecanismo `H`/`Dif` antiguo: columnas 
 también en el detalle por centro. Las cuentas que solo tienen real (p. ej. 600000000 en restaurantes, a 0 en 2027)
 entran en la tabla para que la comparación sea completa. Provisional: cuando Contabilidad tenga el real, esta tabla
 se alimentará de allí (Luis: «más adelante ya pillaremos los datos del real»).
+
+## v3.9 — Resumen PyG global en dos vistas (22-12-2026)
+En TODOS, selector «Vista»: **Mensualizado** (meses en columnas, lo de siempre) y **Por negocio**
+(`renderResumenNegocio`): un centro por columna con su mercado interno, más la columna «Elim. interno» (−Σ cuentas de
+tipo MERCADO INTERNO) de forma que Total = Σ centros + eliminación y coincide con la vista mensualizada. Las cuentas
+7001/6001 aparecen con total 0. % por centro: resultado, compras (incluye internas) y personal sobre ventas 7000.
+`setCentro` sincroniza `resCentro` cuando la pestaña activa es el Resumen: pulsar un centro en la barra superior
+cambia la cuenta de resultados (antes solo lo hacía el selector propio del Resumen, y parecía que faltaban las compras internas).

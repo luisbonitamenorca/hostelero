@@ -196,7 +196,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v3.8</div>
+      <div class="side-version">Presupuesto · v3.9</div>
     </div>
   </aside>
 
@@ -399,7 +399,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
       <div style="flex:1"></div>
       <button class="btn" onclick="descargarCompleto()">⬆ Descargar Excel completo (PyG + Ratios)</button>
     </div>
-    <div class="toolbar" style="margin-top:-4px"><span class="toolbar-label">Cuenta de resultados de:</span><div class="seg" id="seg-res"></div></div>
+    <div class="toolbar" style="margin-top:-4px"><span class="toolbar-label">Cuenta de resultados de:</span><div class="seg" id="seg-res"></div><span class="toolbar-label" id="lbl-vista" style="margin-left:14px">Vista:</span><div class="seg" id="seg-vista"></div></div>
     <div class="metrics" id="res-metrics"></div>
     <div class="card">
       <div class="card-title">PyG presupuestado · <span id="res-centro"></span></div>
@@ -545,6 +545,7 @@ const SIN_COMPRAS_PCT = ['BODEGA','PRODUCCION','ESTRUCTURA']; // compras a mano 
 let BASEG = null;    // base de gastos del año anterior: {origen:[], data:{centro:{cuenta:[13]}}}
 let PYGHOJA = null;  // hoja PRESUPUESTO de datos.xlsx: {centro:{cuenta:[13]}} (referencia y carga inicial)
 let resCentro = 'TODOS', resExp = {}, resExpCta = {};   // grupos y cuentas abiertos en el Resumen PyG
+let resVista = 'mes';   // Resumen PyG global: 'mes' (meses en columnas) o 'negocio' (centros en columnas)
 let REALM = null;   // real del año base (pre_real_mes): {ejercicio, data:{centro:{cuenta:[13]}}}
 const CANAL_SUMAS = { 'GENERICO':'ESTRUCTURA','PRODUCCION':'PRODUCCION' }; // Genérico (sin centro) va a Estructura
 
@@ -624,7 +625,7 @@ function fillVersionSelect(){
 }
 function renderSegCentro(){ document.getElementById('seg-centro').innerHTML = CENTROS.map(c=>`<button class="${c===centro?'active':''}" onclick="setCentro('${c}')">${c}</button>`).join(''); }
 function renderSegMes(){ document.getElementById('seg-mes').innerHTML = MS.map((m,i)=>`<button class="${i+1===mes?'active':''}" onclick="mes=${i+1};renderSegMes();renderIngresos()">${m}</button>`).join(''); }
-function setCentro(c){ centro=c; renderSegCentro(); renderTab(); }
+function setCentro(c){ centro=c; if(tabActual==='resumen') resCentro=c; renderSegCentro(); renderTab(); }   // en el Resumen PyG, el centro de la barra superior también cambia la cuenta de resultados
 
 async function cambiarVersion(id){
   if(dirty() && !confirm('Hay cambios sin guardar. ¿Cambiar de versión y perderlos?')) { fillVersionSelect(); return; }
@@ -1294,11 +1295,15 @@ async function renderResumen(){
   document.getElementById('seg-res').innerHTML=['TODOS',...CENTROS].map(c=>`<button class="${c===resCentro?'active':''}" onclick="resCentro='${c}';renderResumen()">${c}</button>`).join('');
   if(!BASEG){ loading(true,'Leyendo PyG…'); try{ await cargarBaseGastos(); CENTROS.forEach(c=>{ if(!Object.keys(gastosDe(c)).length && BASEG.data[c]) recalcGastos(c); }); } finally{ loading(false); } }
   const todos=resCentro==='TODOS';
+  document.getElementById('lbl-vista').style.display=todos?'':'none';
+  document.getElementById('seg-vista').innerHTML=todos?[['mes','Mensualizado'],['negocio','Por negocio']].map(([k,l])=>`<button class="${k===resVista?'active':''}" onclick="resVista='${k}';renderResumen()">${l}</button>`).join(''):'';
   const PC={}; CENTROS.forEach(c=>{ PC[c]=pygCentro(c); });   // PyG de cada centro (con su mercado interno)
   const yb=V.base_ejercicio||(V.ejercicio-1);
   if(!REALM||REALM.ejercicio!==yb){ try{ const rows=await sbAll(`pre_real_mes?ejercicio=eq.${yb}&select=centro,cuenta,mes,importe`); REALM={ejercicio:yb,data:{}}; rows.forEach(r=>{ const a=((REALM.data[r.centro] ||= {})[r.cuenta] ||= Array(13).fill(0)); a[+r.mes]=r2(a[+r.mes]+(+r.importe)); }); }catch(e){ console.warn('sin real',e); REALM={ejercicio:yb,data:{}}; } }
   const P=todos?pygTodosDe(PC):PC[resCentro], H=realResumen(todos?'TODOS':resCentro);   // H = real del año base (Sumas y Saldos), misma regla de mercado interno
-  document.getElementById('res-sub').innerHTML = todos
+  document.getElementById('res-sub').innerHTML = (todos&&resVista==='negocio')
+    ? 'Un centro por columna, cada uno <b>con</b> sus compras y ventas internas. La columna <b>Elim. interno</b> anula el mercado interno para que la suma de los centros cuadre con el Total. Clic en un grupo para ver sus cuentas. «Real» = Sumas y Saldos del año base (provisional).'
+    : todos
     ? 'Suma de todos los centros <b>sin mercado interno</b> (compras y ventas internas se anulan entre sí). Ventas desde el detalle diario por familia; compras y personal desde sus pestañas; el resto desde Otros gastos. Clic en un grupo para ver sus cuentas y en una cuenta para ver el <b>detalle por centro</b>. «Real» = Sumas y Saldos del año base (provisional).'
     : `Cuenta de resultados de <b>${resCentro}</b>, <b>con</b> sus compras y ventas internas (cuentas 600000101/201 y 700000101/201). Clic en un grupo para ver sus cuentas.`;
   const sum=a=>a.reduce((x,y)=>x+y,0);
@@ -1317,6 +1322,7 @@ async function renderResumen(){
     <div class="metric"><div class="m-label">Resultado</div><div class="m-value ${sum(res)>=0?'pos':'neg'}">${fmt(sum(res))} €</div><div class="m-delta neu">${sum(ventas)?(sum(res)/sum(ventas)*100).toFixed(1)+'% s/ventas':''}${H?' · real '+yb+': '+fmt(hIng-hGas)+' €':''}</div></div>
     <div class="metric"><div class="m-label">Ratio compras</div><div class="m-value">${sum(ventas)?(sum(compras)/sum(ventas)*100).toFixed(1)+'%':'—'}</div><div class="m-delta neu">${fmt(sum(compras))} €</div></div>
     <div class="metric"><div class="m-label">Ratio personal</div><div class="m-value">${sum(ventas)?(sum(personal)/sum(ventas)*100).toFixed(1)+'%':'—'}</div><div class="m-delta neu">${fmt(sum(personal))} €</div></div>`;
+  if(todos&&resVista==='negocio'){ renderResumenNegocio(PC,H,yb); return; }
   // Columnas: Concepto · Total ejercicio · (presupuesto del año base según hoja PyG · Dif) · meses
   const fila=(label,a,cls,extra='',hv=null)=>`<tr class="${cls}">${label}<td class="acc">${fmt(sum(a))}</td>${H?`<td class="sub">${hv==null?'':fmt(hv)}</td><td>${hv==null?'':`<span class="${sum(a)-hv>=0?'dv-pos':'dv-neg'}">${sum(a)-hv>0?'+':''}${fmt(sum(a)-hv)}</span>`}</td>`:''}${a.slice(1).map(v=>`<td>${v?fmt(v):''}</td>`).join('')}</tr>`;
   const grupoRows=(lista)=>lista.map(g=>{ const [gid,gd]=g.split('|'), a=agg(grupos[g]), open=resExp[g]; let h=fila(`<td style="cursor:pointer" onclick="resExp['${g}']=!resExp['${g}'];renderResumen()"><span class="chip">${open?'▾':'▸'}</span> <b>${gid}</b> ${gd}</td>`,a,'r-grp','',aggH(grupos[g]));
@@ -1334,6 +1340,29 @@ async function renderResumen(){
   h+=`<tr><td class="sub">% resultado s/ventas</td><td class="sub">${sum(ventas)?(sum(res)/sum(ventas)*100).toFixed(1)+'%':''}</td>${H?'<td></td><td></td>':''}${MS.map((_,i)=>`<td class="sub">${ventas[i+1]?(res[i+1]/ventas[i+1]*100).toFixed(1)+'%':''}</td>`).join('')}</tr>`;
   h+=`<tr><td class="sub">% compras s/ventas</td><td class="sub">${sum(ventas)?(sum(compras)/sum(ventas)*100).toFixed(1)+'%':''}</td>${H?'<td></td><td></td>':''}${MS.map((_,i)=>`<td class="sub">${ventas[i+1]?(compras[i+1]/ventas[i+1]*100).toFixed(1)+'%':''}</td>`).join('')}</tr>`;
   h+=`<tr><td class="sub">% personal s/ventas</td><td class="sub">${sum(ventas)?(sum(personal)/sum(ventas)*100).toFixed(1)+'%':''}</td>${H?'<td></td><td></td>':''}${MS.map((_,i)=>`<td class="sub">${ventas[i+1]?(personal[i+1]/ventas[i+1]*100).toFixed(1)+'%':''}</td>`).join('')}</tr>`;
+  document.getElementById('tbl-resumen').innerHTML=h+'</tbody>';
+}
+// Resumen PyG global «por negocio»: centros en columnas (con su mercado interno) + columna de eliminación del interno; Total = Σ centros + eliminación.
+function renderResumenNegocio(PC,H,yb){
+  const sum=a=>a.reduce((x,y)=>x+y,0);
+  const ctas=new Set(); CENTROS.forEach(c=>Object.keys(PC[c]).forEach(k=>ctas.add(k))); if(H) Object.keys(H).forEach(k=>{ if(/^[67]/.test(k)&&H[k].some(x=>x)) ctas.add(k); });
+  const grupos={}; [...ctas].forEach(cta=>{ const gi=cuentaInfo(cta); (grupos[gi.grupo+'|'+gi.grupo_desc] ||= []).push(cta); });
+  const isInt=cta=>cuentaInfo(cta).tipo==='MERCADO INTERNO';
+  const vc=(c,cta)=>PC[c][cta]?sum(PC[c][cta]):0;
+  const row=lista=>{ const cs=CENTROS.map(c=>lista.reduce((t,cta)=>t+vc(c,cta),0)); const elim=-lista.filter(isInt).reduce((t,cta)=>t+CENTROS.reduce((s,c)=>s+vc(c,cta),0),0); const hv=H?lista.reduce((t,cta)=>t+(H[cta]?sum(H[cta]):0),0):null; return {cs,elim,tot:r2(cs.reduce((a,b)=>a+b,0)+elim),hv}; };
+  const addR=(a,b)=>({cs:a.cs.map((v,i)=>v+b.cs[i]),elim:a.elim+b.elim,tot:a.tot+b.tot,hv:H?a.hv+b.hv:null});
+  const zero=()=>({cs:CENTROS.map(()=>0),elim:0,tot:0,hv:H?0:null});
+  const fila=(label,r,cls)=>`<tr class="${cls}">${label}<td class="acc">${fmt(r.tot)}</td>${H?`<td class="sub">${r.hv==null?'':fmt(r.hv)}</td><td>${r.hv==null?'':`<span class="${r.tot-r.hv>=0?'dv-pos':'dv-neg'}">${r.tot-r.hv>0?'+':''}${fmt(r.tot-r.hv)}</span>`}</td>`:''}${r.cs.map(v=>`<td>${v?fmt(v):''}</td>`).join('')}<td class="sub">${r.elim?fmt(r.elim):''}</td></tr>`;
+  const ing=Object.keys(grupos).filter(g=>g.startsWith('7')).sort(), gas=Object.keys(grupos).filter(g=>g.startsWith('6')).sort();
+  const grupoRows=lista=>lista.map(g=>{ const [gid,gd]=g.split('|'), open=resExp[g]; let h=fila(`<td style="cursor:pointer" onclick="resExp['${g}']=!resExp['${g}'];renderResumen()"><span class="chip">${open?'▾':'▸'}</span> <b>${gid}</b> ${gd}</td>`,row(grupos[g]),'r-grp'); if(open) grupos[g].sort().forEach(cta=>{ h+=fila(`<td class="sub">&nbsp;&nbsp;&nbsp;${cta} ${cuentaInfo(cta).descripcion}</td>`,row([cta]),''); }); return h; }).join('');
+  const tI=ing.reduce((a,g)=>addR(a,row(grupos[g])),zero()), tG=gas.reduce((a,g)=>addR(a,row(grupos[g])),zero());
+  const res={cs:tI.cs.map((v,i)=>v-tG.cs[i]),elim:tI.elim-tG.elim,tot:tI.tot-tG.tot,hv:H?tI.hv-tG.hv:null};
+  const L=[...ctas]; const ventas=row(L.filter(cta=>cuentaInfo(cta).grupo==='7000')), compras=row(L.filter(cta=>['6000','6001'].includes(cuentaInfo(cta).grupo))), personal=row(L.filter(cta=>cuentaInfo(cta).grupo==='6400'));
+  const pct=(n,d)=>d?(n/d*100).toFixed(1)+'%':'';
+  const pctRow=(label,n)=>`<tr><td class="sub">${label}</td><td class="sub">${pct(n.tot,ventas.tot)}</td>${H?'<td></td><td></td>':''}${CENTROS.map((c,i)=>`<td class="sub">${pct(n.cs[i],ventas.cs[i])}</td>`).join('')}<td></td></tr>`;
+  let h=`<thead><tr><th>Concepto</th><th>Total ${V.ejercicio}</th>${H?`<th title="Real ${yb} según Sumas y Saldos (provisional)">Real ${yb}</th><th>Dif</th>`:''}${CENTROS.map(c=>`<th>${c}</th>`).join('')}<th title="Eliminación del mercado interno: compras y ventas internas se anulan en el total">Elim. interno</th></tr></thead><tbody>`;
+  h+=grupoRows(ing)+fila('<td><b>TOTAL INGRESOS</b></td>',tI,'r-total')+grupoRows(gas)+fila('<td><b>TOTAL GASTOS</b></td>',tG,'r-total')+fila('<td><b>RESULTADO</b></td>',res,'r-total');
+  h+=pctRow('% resultado s/ventas',res)+pctRow('% compras s/ventas',compras)+pctRow('% personal s/ventas',personal);
   document.getElementById('tbl-resumen').innerHTML=h+'</tbody>';
 }
 // Excel completo: PRESUPUESTO (formato PyG), PRESUPUESTO NOMINAS (formato Ratios), PRESUPUESTO INGRESOS (formato Ratios), DIARIO

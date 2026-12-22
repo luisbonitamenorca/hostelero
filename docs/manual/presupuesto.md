@@ -60,3 +60,7 @@ En TODOS, dentro de cada grupo puedes abrir una cuenta y ver el reparto por cent
 
 Junto al Total hay «Real 2026» y «Dif»: el real contable del año base (hoy, el Excel de Sumas y Saldos) y la
 diferencia entre el presupuesto y ese real. En la vista por centro y en el detalle por centro también aparece.
+
+En TODOS puedes elegir la vista «Mensualizado» (meses) o «Por negocio» (un centro por columna, con sus compras y
+ventas internas; la columna «Elim. interno» las anula para que la suma cuadre con el Total). Pulsar un centro en la
+barra superior también cambia la cuenta de resultados que ves.
