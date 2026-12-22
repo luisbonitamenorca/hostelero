@@ -123,7 +123,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
 .cal .dow{font-size:9px;color:#bbb;text-align:center}
 .cal .d{height:24px;font-size:10px;display:flex;align-items:center;justify-content:center;border-radius:4px;cursor:pointer;background:var(--green-bg);color:var(--green-dark)}
 .cal .d.off{background:var(--red-bg);color:var(--red)}
-.cal .d.empty{background:transparent;cursor:default}
+.cal .d.empty{background:transparent;cursor:default;padding:0;line-height:1}  /* .empty genérico (estados vacíos) lleva padding 40px: no debe afectar a las celdas del calendario */
 .cal .d.hoy{outline:1.5px solid var(--blue)}
 .pauta-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 .pauta-tools label{font-size:11px;color:#555;display:inline-flex;align-items:center;gap:4px}
