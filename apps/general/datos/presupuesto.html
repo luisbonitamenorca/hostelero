@@ -195,7 +195,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v3.2</div>
+      <div class="side-version">Presupuesto · v3.3</div>
     </div>
   </aside>
 
@@ -320,7 +320,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     <div class="metrics" id="com-metrics"></div>
     <div class="card" id="com-card-pct">
       <div class="card-title">% de compras sobre ventas por familia · <span id="com-centro"></span></div>
-      <div class="card-sub">Externo = compras a proveedores (cuentas 6000001xx a 6000007xx). Interno = compras a Bodega (vino) y a Producción (comida), cuentas 600000101 y 600000201. La referencia es el ratio real del año base o, si no hay, del real de este año a fecha de hoy.</div>
+      <div class="card-sub">Se define el <b>% total</b> de compras sobre ventas y, en las familias que compran dentro del grupo, el <b>% interno</b> (a Bodega el vino, a Producción la comida; cuentas 600000101 y 600000201). El <b>% externo</b> (proveedores, cuentas 6000001xx a 6000007xx) sale por diferencia. La referencia es el ratio real del año base o, si no hay, del real de este año a fecha de hoy.</div>
       <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-compras-pct"></table></div>
     </div>
     <div class="card" id="com-card-mes">
@@ -962,16 +962,20 @@ function renderCompras(){
     return;
   }
   const refLbl = REFG ? (REFG.aFecha?`% real ${REFG.ejercicio} a fecha`:`% real ${REFG.ejercicio}`) : '% ref';
-  let h=`<thead><tr><th>Familia</th><th>Ventas ${V.ejercicio}</th><th>${refLbl} ext</th><th>% externo</th><th>Compras ext €</th><th>Cuenta</th><th>${refLbl} int</th><th>% interno</th><th>Compras int €</th><th>Cuenta</th></tr></thead><tbody>`;
+  // Se definen el % TOTAL de compras y el % INTERNO; el externo sale por diferencia.
+  let h=`<thead><tr><th>Familia</th><th>Ventas ${V.ejercicio}</th><th>${refLbl} total</th><th>% total compras</th><th>${refLbl} int</th><th>% interno</th><th>% externo</th><th>Compras int €</th><th>Cuenta int</th><th>Compras ext €</th><th>Cuenta ext</th></tr></thead><tbody>`;
   Object.keys(v).forEach(f=>{
     const fi=famInfo(f), p=(P[f] ||= {ext:0,int:0}), ref=refPct(centro,f), vt=v[f].slice(1).reduce((a,b)=>a+b,0);
     const ke=K.fam[f]?K.fam[f].ext.reduce((a,b)=>a+b,0):0, ki=K.fam[f]?K.fam[f].int.reduce((a,b)=>a+b,0):0;
-    h+=`<tr><td><b>${f}</b></td><td>${fmt(vt)}</td><td class="sub">${ref.ext==null?'—':ref.ext.toFixed(1)+'%'}</td>
-      <td class="edit"><input type="number" step="0.5" value="${p.ext}" onchange="setCompras('${f}','ext',this.value)"></td><td>${fmt(ke)}</td><td class="sub">${fi.cuenta_compra||''}</td>
+    const pt=r2((p.ext||0)+(p.int||0)), refTot=(ref.ext==null&&ref.int==null)?null:((ref.ext||0)+(fi.cuenta_interna?(ref.int||0):0));
+    h+=`<tr><td><b>${f}</b></td><td>${fmt(vt)}</td><td class="sub">${refTot==null?'—':refTot.toFixed(1)+'%'}</td>
+      <td class="edit"><input type="number" step="0.5" value="${pt}" onchange="setComprasTotal('${f}',this.value)"></td>
       <td class="sub">${fi.cuenta_interna?(ref.int==null?'—':ref.int.toFixed(1)+'%'):''}</td>
-      <td class="edit">${fi.cuenta_interna?`<input type="number" step="0.5" value="${p.int}" onchange="setCompras('${f}','int',this.value)">`:''}</td><td>${fi.cuenta_interna?fmt(ki):''}</td><td class="sub">${fi.cuenta_interna||''}</td></tr>`;
+      <td class="edit">${fi.cuenta_interna?`<input type="number" step="0.5" value="${p.int}" onchange="setComprasInt('${f}',this.value)">`:''}</td>
+      <td>${(p.ext||0).toFixed(1)}%</td>
+      <td>${fi.cuenta_interna?fmt(ki):''}</td><td class="sub">${fi.cuenta_interna||''}</td><td>${fmt(ke)}</td><td class="sub">${fi.cuenta_compra||''}</td></tr>`;
   });
-  h+=`</tbody><tfoot><tr class="r-total"><td>Total</td><td>${fmt(tv)}</td><td></td><td>${tv?(te/tv*100).toFixed(1)+'%':''}</td><td>${fmt(te)}</td><td></td><td></td><td>${tv?(ti/tv*100).toFixed(1)+'%':''}</td><td>${fmt(ti)}</td><td></td></tr></tfoot>`;
+  h+=`</tbody><tfoot><tr class="r-total"><td>Total</td><td>${fmt(tv)}</td><td></td><td>${tv?((te+ti)/tv*100).toFixed(1)+'%':''}</td><td></td><td>${tv?(ti/tv*100).toFixed(1)+'%':''}</td><td>${tv?(te/tv*100).toFixed(1)+'%':''}</td><td>${fmt(ti)}</td><td></td><td>${fmt(te)}</td><td></td></tr></tfoot>`;
   document.getElementById('tbl-compras-pct').innerHTML=h;
   let m='<thead><tr><th>Cuenta</th>'+MS.map(x=>`<th>${x}</th>`).join('')+'<th>Total</th></tr></thead><tbody>';
   Object.keys(K.cuenta).sort().forEach(cta=>{ const a=K.cuenta[cta]; if(!a.some(x=>x)) return; m+=`<tr><td>${cta} <span class="sub">${cuentas.find(x=>x.cuenta===cta)?.descripcion||''}</span></td>${a.slice(1).map(x=>`<td>${x?fmt(x):''}</td>`).join('')}<td class="acc">${fmt(a.reduce((p,q)=>p+q,0))}</td></tr>`; });
@@ -979,6 +983,9 @@ function renderCompras(){
   document.getElementById('tbl-compras-mes').innerHTML=m;
 }
 function setCompras(f,k,v){ ((D.compras[centro] ||= {})[f] ||= {ext:0,int:0})[k]=+v||0; markDirty('compras'); recalcCentros.add(centro); renderCompras(); }
+// % total = externo + interno. Cambiar el total ajusta el externo; cambiar el interno mantiene el total y ajusta el externo.
+function setComprasTotal(f,v){ const p=((D.compras[centro] ||= {})[f] ||= {ext:0,int:0}); const tot=Math.max(0,+v||0); if(p.int>tot) p.int=tot; p.ext=r2(tot-p.int); markDirty('compras'); recalcCentros.add(centro); renderCompras(); }
+function setComprasInt(f,v){ const p=((D.compras[centro] ||= {})[f] ||= {ext:0,int:0}); const tot=r2((p.ext||0)+(p.int||0)); p.int=Math.min(tot,Math.max(0,+v||0)); p.ext=r2(tot-p.int); markDirty('compras'); recalcCentros.add(centro); renderCompras(); }
 
 // ───────────────────────────── PERSONAL ─────────────────────────────
 function semanasISO(y){

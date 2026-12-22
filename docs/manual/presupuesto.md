@@ -35,3 +35,9 @@ Arriba, junto al selector de versión, «＋ Nuevo presupuesto» abre el formula
 ejemplo «Escenario prudente»), el ejercicio y de qué presupuesto copiar la pauta, el mix y los parámetros.
 Puede haber varios presupuestos del mismo año; el marcado con ★ es el vigente, el que leerán Ratios y PyG.
 El lápiz «✎» cambia el nombre, el año base o el mes de cierre del presupuesto que tienes abierto.
+
+## Compras
+Para cada familia escribes el **% total de compras** sobre ventas y, en comida y vino, el **% interno** (lo que se
+compra a Producción o a Bodega). El % externo, el de proveedores, se calcula solo como diferencia. Al lado ves el
+ratio real del año base como referencia, pero el módulo no lo copia: los porcentajes los pones tú. Los euros por
+mes y cuenta se calculan abajo y, al guardar, pasan al Resumen PyG.

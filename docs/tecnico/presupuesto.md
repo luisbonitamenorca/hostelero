@@ -48,3 +48,11 @@ tiene ninguno, «Escenario N» si ya hay) y preselecciona copiar pauta, mix y pa
 La edición usa un modal (`modal-editar`, `guardarEdicionVersion()`) en vez de `prompt()`.
 Corregido en `cargarBase()`: el filtro de fecha usaba `-31` como último día del mes de cierre y fallaba con
 meses de 30 días (p. ej. mes de cierre 9 → «2026-09-31»), lo que dejaba la versión a medio cargar.
+
+## v3.3 — Compras: % total + % interno (22-12-2026)
+Decisión de Luis: el usuario define el **% total** de compras sobre ventas y el **% interno** (familias con
+cuenta interna: COMIDA → 600000201 Producción, VINO → 600000101 Bodega); el **% externo** sale por diferencia.
+Sin cambio de esquema: `pre_compras_pct` sigue guardando `pct_ext` y `pct_int`; el total es la suma.
+`setComprasTotal(f,v)` fija ext = total − int (recorta int si supera el total); `setComprasInt(f,v)` mantiene el
+total y ajusta ext (int topado al total). El cálculo de euros (`calcCompras`) y el volcado a `pre_gastos` no cambian.
+No se rellenan porcentajes automáticamente: la referencia real del año base se muestra al lado como guía.
