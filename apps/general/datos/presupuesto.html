@@ -196,7 +196,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v3.7</div>
+      <div class="side-version">Presupuesto · v3.8</div>
     </div>
   </aside>
 
@@ -545,6 +545,7 @@ const SIN_COMPRAS_PCT = ['BODEGA','PRODUCCION','ESTRUCTURA']; // compras a mano 
 let BASEG = null;    // base de gastos del año anterior: {origen:[], data:{centro:{cuenta:[13]}}}
 let PYGHOJA = null;  // hoja PRESUPUESTO de datos.xlsx: {centro:{cuenta:[13]}} (referencia y carga inicial)
 let resCentro = 'TODOS', resExp = {}, resExpCta = {};   // grupos y cuentas abiertos en el Resumen PyG
+let REALM = null;   // real del año base (pre_real_mes): {ejercicio, data:{centro:{cuenta:[13]}}}
 const CANAL_SUMAS = { 'GENERICO':'ESTRUCTURA','PRODUCCION':'PRODUCCION' }; // Genérico (sin centro) va a Estructura
 
 const fmt = n => (n==null||isNaN(n)) ? '—' : Math.round(n).toLocaleString('es-ES');
@@ -1285,6 +1286,8 @@ function pygCentro(c){
 }
 function pygTodosDe(PC){ const out={}; CENTROS.forEach(c=>{ const p=PC[c]; Object.keys(p).forEach(cta=>{ if(cuentaInfo(cta).tipo==='MERCADO INTERNO') return; const a=(out[cta] ||= Array(13).fill(0)); for(let m=1;m<=12;m++) a[m]=r2(a[m]+p[cta][m]); }); }); return out; }
 function pygTodos(){ const PC={}; CENTROS.forEach(c=>{ PC[c]=pygCentro(c); }); return pygTodosDe(PC); }
+// Real del año base por cuenta: un centro tal cual; TODOS suma los centros sin mercado interno. null si no hay datos.
+function realResumen(c){ if(!REALM||!Object.keys(REALM.data).length) return null; if(c!=='TODOS') return REALM.data[c]||{}; const out={}; Object.keys(REALM.data).forEach(cc=>Object.keys(REALM.data[cc]).forEach(cta=>{ if(cuentaInfo(cta).tipo==='MERCADO INTERNO') return; const a=(out[cta] ||= Array(13).fill(0)); for(let m=1;m<=12;m++) a[m]=r2(a[m]+REALM.data[cc][cta][m]); })); return out; }
 function hojaPyg(c){ if(!PYGHOJA) return null; if(c!=='TODOS') return PYGHOJA[c]||{}; const out={}; Object.keys(PYGHOJA).forEach(cc=>Object.keys(PYGHOJA[cc]).forEach(cta=>{ if(cuentaInfo(cta).tipo==='MERCADO INTERNO') return; const a=(out[cta] ||= Array(13).fill(0)); for(let m=1;m<=12;m++) a[m]=r2(a[m]+PYGHOJA[cc][cta][m]); })); return out; }
 async function renderResumen(){
   document.getElementById('res-centro').textContent=resCentro;
@@ -1292,36 +1295,39 @@ async function renderResumen(){
   if(!BASEG){ loading(true,'Leyendo PyG…'); try{ await cargarBaseGastos(); CENTROS.forEach(c=>{ if(!Object.keys(gastosDe(c)).length && BASEG.data[c]) recalcGastos(c); }); } finally{ loading(false); } }
   const todos=resCentro==='TODOS';
   const PC={}; CENTROS.forEach(c=>{ PC[c]=pygCentro(c); });   // PyG de cada centro (con su mercado interno)
-  const P=todos?pygTodosDe(PC):PC[resCentro], H=null;   // la hoja PRESUPUESTO del PyG ya no se muestra (v3.6)
+  const yb=V.base_ejercicio||(V.ejercicio-1);
+  if(!REALM||REALM.ejercicio!==yb){ try{ const rows=await sbAll(`pre_real_mes?ejercicio=eq.${yb}&select=centro,cuenta,mes,importe`); REALM={ejercicio:yb,data:{}}; rows.forEach(r=>{ const a=((REALM.data[r.centro] ||= {})[r.cuenta] ||= Array(13).fill(0)); a[+r.mes]=r2(a[+r.mes]+(+r.importe)); }); }catch(e){ console.warn('sin real',e); REALM={ejercicio:yb,data:{}}; } }
+  const P=todos?pygTodosDe(PC):PC[resCentro], H=realResumen(todos?'TODOS':resCentro);   // H = real del año base (Sumas y Saldos), misma regla de mercado interno
   document.getElementById('res-sub').innerHTML = todos
-    ? 'Suma de todos los centros <b>sin mercado interno</b> (compras y ventas internas se anulan entre sí). Ventas desde el detalle diario por familia; compras y personal desde sus pestañas; el resto desde Otros gastos. Clic en un grupo para ver sus cuentas y en una cuenta para ver el <b>detalle por centro</b>.'
+    ? 'Suma de todos los centros <b>sin mercado interno</b> (compras y ventas internas se anulan entre sí). Ventas desde el detalle diario por familia; compras y personal desde sus pestañas; el resto desde Otros gastos. Clic en un grupo para ver sus cuentas y en una cuenta para ver el <b>detalle por centro</b>. «Real» = Sumas y Saldos del año base (provisional).'
     : `Cuenta de resultados de <b>${resCentro}</b>, <b>con</b> sus compras y ventas internas (cuentas 600000101/201 y 700000101/201). Clic en un grupo para ver sus cuentas.`;
   const sum=a=>a.reduce((x,y)=>x+y,0);
-  const grupos={}; Object.keys(P).forEach(cta=>{ const gi=cuentaInfo(cta); (grupos[gi.grupo+'|'+gi.grupo_desc] ||= []).push(cta); });
-  const agg=ctas=>{ const a=Array(13).fill(0); ctas.forEach(cta=>{ for(let m=1;m<=12;m++) a[m]+=P[cta][m]; }); return a; };
+  const ctasRes=[...new Set([...Object.keys(P),...(H?Object.keys(H).filter(cta=>/^[67]/.test(cta)&&H[cta].some(x=>x)):[])])];
+  const grupos={}; ctasRes.forEach(cta=>{ const gi=cuentaInfo(cta); (grupos[gi.grupo+'|'+gi.grupo_desc] ||= []).push(cta); });
+  const Z=Array(13).fill(0); const agg=ctas=>{ const a=Array(13).fill(0); ctas.forEach(cta=>{ const p=P[cta]||Z; for(let m=1;m<=12;m++) a[m]+=p[m]; }); return a; };
   const aggH=ctas=>{ if(!H) return null; let t=0; ctas.forEach(cta=>{ if(H[cta]) t+=sum(H[cta]); }); return t; };
   const ing=Object.keys(grupos).filter(g=>g.startsWith('7')).sort(), gas=Object.keys(grupos).filter(g=>g.startsWith('6')).sort();
   const tIng=Array(13).fill(0), tGas=Array(13).fill(0); ing.forEach(g=>{ const a=agg(grupos[g]); for(let m=1;m<=12;m++) tIng[m]+=a[m]; }); gas.forEach(g=>{ const a=agg(grupos[g]); for(let m=1;m<=12;m++) tGas[m]+=a[m]; });
   const res=Array(13).fill(0); for(let m=1;m<=12;m++) res[m]=tIng[m]-tGas[m];
-  const ventas=agg(Object.keys(P).filter(cta=>cuentaInfo(cta).grupo==='7000')), compras=agg(Object.keys(P).filter(cta=>['6000','6001'].includes(cuentaInfo(cta).grupo))), personal=agg(Object.keys(P).filter(cta=>cuentaInfo(cta).grupo==='6400'));
+  const ventas=agg(ctasRes.filter(cta=>cuentaInfo(cta).grupo==='7000')), compras=agg(ctasRes.filter(cta=>['6000','6001'].includes(cuentaInfo(cta).grupo))), personal=agg(ctasRes.filter(cta=>cuentaInfo(cta).grupo==='6400'));
   const hIng=H?ing.reduce((a,g)=>a+aggH(grupos[g]),0):null, hGas=H?gas.reduce((a,g)=>a+aggH(grupos[g]),0):null;
   document.getElementById('res-metrics').innerHTML=`
-    <div class="metric"><div class="m-label">Ingresos</div><div class="m-value">${fmt(sum(tIng))} €</div><div class="m-delta neu">${H?'ppto '+(V.base_ejercicio||V.ejercicio-1)+' hoja PyG '+fmt(hIng):''}</div></div>
-    <div class="metric"><div class="m-label">Gastos</div><div class="m-value">${fmt(sum(tGas))} €</div><div class="m-delta neu">${H?'ppto '+(V.base_ejercicio||V.ejercicio-1)+' hoja PyG '+fmt(hGas):''}</div></div>
-    <div class="metric"><div class="m-label">Resultado</div><div class="m-value ${sum(res)>=0?'pos':'neg'}">${fmt(sum(res))} €</div><div class="m-delta neu">${sum(ventas)?(sum(res)/sum(ventas)*100).toFixed(1)+'% s/ventas':''}${H?' · ppto '+(V.base_ejercicio||V.ejercicio-1)+' '+fmt(hIng-hGas):''}</div></div>
+    <div class="metric"><div class="m-label">Ingresos</div><div class="m-value">${fmt(sum(tIng))} €</div><div class="m-delta neu">${H?'real '+yb+': '+fmt(hIng)+' €':''}</div></div>
+    <div class="metric"><div class="m-label">Gastos</div><div class="m-value">${fmt(sum(tGas))} €</div><div class="m-delta neu">${H?'real '+yb+': '+fmt(hGas)+' €':''}</div></div>
+    <div class="metric"><div class="m-label">Resultado</div><div class="m-value ${sum(res)>=0?'pos':'neg'}">${fmt(sum(res))} €</div><div class="m-delta neu">${sum(ventas)?(sum(res)/sum(ventas)*100).toFixed(1)+'% s/ventas':''}${H?' · real '+yb+': '+fmt(hIng-hGas)+' €':''}</div></div>
     <div class="metric"><div class="m-label">Ratio compras</div><div class="m-value">${sum(ventas)?(sum(compras)/sum(ventas)*100).toFixed(1)+'%':'—'}</div><div class="m-delta neu">${fmt(sum(compras))} €</div></div>
     <div class="metric"><div class="m-label">Ratio personal</div><div class="m-value">${sum(ventas)?(sum(personal)/sum(ventas)*100).toFixed(1)+'%':'—'}</div><div class="m-delta neu">${fmt(sum(personal))} €</div></div>`;
   // Columnas: Concepto · Total ejercicio · (presupuesto del año base según hoja PyG · Dif) · meses
   const fila=(label,a,cls,extra='',hv=null)=>`<tr class="${cls}">${label}<td class="acc">${fmt(sum(a))}</td>${H?`<td class="sub">${hv==null?'':fmt(hv)}</td><td>${hv==null?'':`<span class="${sum(a)-hv>=0?'dv-pos':'dv-neg'}">${sum(a)-hv>0?'+':''}${fmt(sum(a)-hv)}</span>`}</td>`:''}${a.slice(1).map(v=>`<td>${v?fmt(v):''}</td>`).join('')}</tr>`;
   const grupoRows=(lista)=>lista.map(g=>{ const [gid,gd]=g.split('|'), a=agg(grupos[g]), open=resExp[g]; let h=fila(`<td style="cursor:pointer" onclick="resExp['${g}']=!resExp['${g}'];renderResumen()"><span class="chip">${open?'▾':'▸'}</span> <b>${gid}</b> ${gd}</td>`,a,'r-grp','',aggH(grupos[g]));
     if(open) grupos[g].sort().forEach(cta=>{
-      if(!todos){ h+=fila(`<td class="sub">&nbsp;&nbsp;&nbsp;${cta} ${cuentaInfo(cta).descripcion}</td>`,P[cta],''); return; }
+      const hv=H?(H[cta]?sum(H[cta]):0):null, pa=P[cta]||Z;
+      if(!todos){ h+=fila(`<td class="sub">&nbsp;&nbsp;&nbsp;${cta} ${cuentaInfo(cta).descripcion}</td>`,pa,'','',hv); return; }
       const oc=resExpCta[cta];
-      h+=fila(`<td class="sub" style="cursor:pointer" onclick="resExpCta['${cta}']=!resExpCta['${cta}'];renderResumen()">&nbsp;&nbsp;&nbsp;<span class="chip">${oc?'▾':'▸'}</span> ${cta} ${cuentaInfo(cta).descripcion}</td>`,P[cta],'');
-      if(oc) CENTROS.forEach(c=>{ const a=PC[c][cta]; if(!a||!a.some(x=>x)) return; h+=fila(`<td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↳ ${c}</td>`,a,'r-centro'); });
+      h+=fila(`<td class="sub" style="cursor:pointer" onclick="resExpCta['${cta}']=!resExpCta['${cta}'];renderResumen()">&nbsp;&nbsp;&nbsp;<span class="chip">${oc?'▾':'▸'}</span> ${cta} ${cuentaInfo(cta).descripcion}</td>`,pa,'','',hv);
+      if(oc) CENTROS.forEach(c=>{ const a=PC[c][cta], rr=(REALM&&REALM.data[c]&&REALM.data[c][cta])?sum(REALM.data[c][cta]):0; if((!a||!a.some(x=>x))&&!rr) return; h+=fila(`<td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↳ ${c}</td>`,a||Z,'r-centro','',H?rr:null); });
     }); return h; }).join('');
-  const yb=V.base_ejercicio||(V.ejercicio-1);
-  let h=`<thead><tr><th>Concepto</th><th>Total ${V.ejercicio}</th>${H?`<th title="Hoja PRESUPUESTO del archivo datos.xlsx del módulo PyG: el presupuesto ${yb} que usa hoy el PyG">Ppto ${yb} (hoja PyG)</th><th>Dif</th>`:''}${MS.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>`;
+  let h=`<thead><tr><th>Concepto</th><th>Total ${V.ejercicio}</th>${H?`<th title="Real ${yb} según Sumas y Saldos (provisional hasta conectar el real de Contabilidad)">Real ${yb}</th><th title="Total ${V.ejercicio} menos real ${yb}">Dif</th>`:''}${MS.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>`;
   h+=grupoRows(ing)+fila('<td><b>TOTAL INGRESOS</b></td>',tIng,'r-total','',hIng);
   h+=grupoRows(gas)+fila('<td><b>TOTAL GASTOS</b></td>',tGas,'r-total','',hGas);
   h+=fila('<td><b>RESULTADO</b></td>',res,'r-total',``,H?hIng-hGas:null);

@@ -71,3 +71,12 @@ Bodega sigue con compras a mano en Otros gastos (añadir una entrada en RATIO_IN
 MERCADO INTERNO). En TODOS cada cuenta es desplegable (`resExpCta`) y muestra una fila por centro con valor.
 El selector de centro (`#seg-res`) pasa a una fila propia con etiqueta, fuera del toolbar. v3.6 retiró la
 columna «Hoja PyG» (`H=null`); `hojaPyg()` sigue existiendo para la carga inicial de gastos.
+
+## v3.8 — Real del año base en el Resumen PyG (22-12-2026)
+Tabla `pre_real_mes(ejercicio, centro, cuenta, mes, importe, origen)` (migración `20261222180000_presupuesto_real_mes.sql`,
+APLICADA), signo PyG (6 y 7 positivos). Cargada para 2026 desde el Excel de Sumas y Saldos (canal → centro, Genérico →
+Estructura; 1.928 filas). `renderResumen` la lee una vez por año base (`REALM`), `realResumen(c)` devuelve un centro o
+TODOS sin mercado interno, y reutiliza el mecanismo `H`/`Dif` antiguo: columnas «Real <año>» y «Dif» tras el Total, y
+también en el detalle por centro. Las cuentas que solo tienen real (p. ej. 600000000 en restaurantes, a 0 en 2027)
+entran en la tabla para que la comparación sea completa. Provisional: cuando Contabilidad tenga el real, esta tabla
+se alimentará de allí (Luis: «más adelante ya pillaremos los datos del real»).

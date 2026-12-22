@@ -57,3 +57,6 @@ Encima de las cifras eliges «Cuenta de resultados de: TODOS» o un centro. En T
 mercado interno, porque las compras y ventas internas se anulan entre sí; en un centro concreto sí aparecen sus
 compras internas (600000101 y 600000201) y, en Bodega y Producción, sus ventas internas (700000101 y 700000201).
 En TODOS, dentro de cada grupo puedes abrir una cuenta y ver el reparto por centro.
+
+Junto al Total hay «Real 2026» y «Dif»: el real contable del año base (hoy, el Excel de Sumas y Saldos) y la
+diferencia entre el presupuesto y ese real. En la vista por centro y en el detalle por centro también aparece.
