@@ -28,3 +28,15 @@ Diario aparecen como «cerrado» con importe.
 - Días presupuesto = días con `abierto` en la pauta; si el centro no tiene pauta, días con importe.
 - El % no se muestra si la base del mes es menor de 1 € (evita porcentajes absurdos).
 - Se calcula en cliente con lo ya cargado: no hay consultas nuevas.
+
+## v3 — servicios en la pauta (22-12-2026)
+Migración `20261222120000_presupuesto_pauta_servicio.sql` (APLICADA): `pre_pauta.servicio` text not null
+con valores `cerrado · mediodia · noche · mediodia_noche`. `abierto` se conserva y un trigger
+(`pre_pauta_sync_servicio`) los mantiene coherentes: si llega `servicio`, `abierto` se deriva; si solo
+llega `abierto` (carga inicial, scripts antiguos), `servicio` se deriva (abierto → mediodia). Relleno
+inicial: cerrado si no abría, `mediodia_noche` si la hora de cierre cargada es ≥ 21:00, si no `mediodia`.
+En el HTML: `modoPauta` (qué pinta el clic/arrastre), `servicioDe(c,f)`, `claseServ()`; colores
+`.d` mediodía (verde claro), `.d.mn` mediodía y noche (verde sólido), `.d.noche` (morado), `.d.off` cerrado.
+El recálculo de ingresos sigue dependiendo solo de abierto/cerrado; el servicio es la base para ratios
+o datos por servicio más adelante.
+Rótulos del Diario: «Base (año base)» y «Presupuesto (ejercicio)» en vez de «Base AA» y «Total».

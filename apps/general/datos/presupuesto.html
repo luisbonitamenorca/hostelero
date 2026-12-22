@@ -123,6 +123,9 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
 .cal .dow{font-size:9px;color:#bbb;text-align:center}
 .cal .d{height:24px;font-size:10px;display:flex;align-items:center;justify-content:center;border-radius:4px;cursor:pointer;background:var(--green-bg);color:var(--green-dark)}
 .cal .d.off{background:var(--red-bg);color:var(--red)}
+.cal .d.mn{background:var(--green);color:#fff}
+.cal .d.noche{background:var(--purple-bg);color:var(--purple)}
+.leyenda{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#555}.leyenda i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
 .cal .d.empty{background:transparent;cursor:default;padding:0;line-height:1}  /* .empty genérico (estados vacíos) lleva padding 40px: no debe afectar a las celdas del calendario */
 .cal .d.hoy{outline:1.5px solid var(--blue)}
 .pauta-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
@@ -192,7 +195,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v2</div>
+      <div class="side-version">Presupuesto · v3</div>
     </div>
   </aside>
 
@@ -241,7 +244,17 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     <div id="sub-pauta" style="display:none">
       <div class="card">
         <div class="card-title">Pauta de apertura · <span id="pauta-centro"></span></div>
-        <div class="card-sub">Clic en un día para abrir/cerrar; arrastra para pintar varios. O define un rango y los días de cierre semanal. Un día cerrado presupuesta 0 (salvo que esté en manual). Sin pauta definida, el día se considera abierto.</div>
+        <div class="card-sub">Elige qué pintas (cerrado, mediodía, mediodía y noche, o solo noche) y haz clic en un día o arrastra para pintar varios; clic sobre un día que ya tiene ese valor lo cierra. O define un rango y los días de cierre semanal. Un día cerrado presupuesta 0 (salvo que esté en manual). Sin pauta definida, el día se considera abierto a mediodía.</div>
+        <div class="pauta-tools">
+          <span class="toolbar-label">Pintar:</span>
+          <div class="seg" id="pauta-modo">
+            <button onclick="setModoPauta('cerrado',this)">Cerrado</button>
+            <button class="active" onclick="setModoPauta('mediodia',this)">Mediodía</button>
+            <button onclick="setModoPauta('mediodia_noche',this)">Mediodía y noche</button>
+            <button onclick="setModoPauta('noche',this)">Solo noche</button>
+          </div>
+          <span class="leyenda"><span><i style="background:var(--red-bg);border:0.5px solid var(--red)"></i>cerrado</span><span><i style="background:var(--green-bg);border:0.5px solid var(--green)"></i>mediodía</span><span><i style="background:var(--green)"></i>mediodía y noche</span><span><i style="background:var(--purple-bg);border:0.5px solid var(--purple)"></i>solo noche</span></span>
+        </div>
         <div class="pauta-tools">
           <label>Desde <input type="date" class="inp" id="pauta-desde"></label>
           <label>Hasta <input type="date" class="inp" id="pauta-hasta"></label>
@@ -253,10 +266,10 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
           <label><input type="checkbox" class="pauta-dow" value="5">V</label>
           <label><input type="checkbox" class="pauta-dow" value="6">S</label>
           <label><input type="checkbox" class="pauta-dow" value="7">D</label>
-          <button class="btn btn-sm" onclick="aplicarRango(true)">Abrir rango</button>
+          <button class="btn btn-sm" onclick="aplicarRango(true)">Abrir rango (con lo elegido)</button>
           <button class="btn btn-sm" onclick="aplicarRango(false)">Cerrar rango</button>
           <span class="sep"></span>
-          <button class="btn btn-sm" onclick="pautaTodo(true)">Abrir todo el año</button>
+          <button class="btn btn-sm" onclick="pautaTodo(true)">Abrir todo el año (con lo elegido)</button>
           <button class="btn btn-sm" onclick="pautaTodo(false)">Cerrar todo el año</button>
           <span class="note" id="pauta-resumen"></span>
         </div>
@@ -602,7 +615,7 @@ async function cambiarVersion(id){
     loading(true,`Cargando ${V.ejercicio}…`); status('loading','cargando');
     const q = `version_id=eq.${V.id}`;
     const [pauta, subida, mix, dia, params, compras, plantilla, horas, gastosMan, conv] = await Promise.all([
-      sbAll(`pre_pauta?${q}&select=centro,fecha,abierto,hora_apertura,hora_cierre,nota`),
+      sbAll(`pre_pauta?${q}&select=centro,fecha,abierto,servicio,hora_apertura,hora_cierre,nota`),
       sbAll(`pre_subida_mes?${q}&select=centro,mes,pct`),
       sbAll(`pre_mix_familia?${q}&select=centro,familia,pct,pct_ref`),
       sbAll(`pre_ingresos_dia?${q}&select=centro,fecha,importe,base_importe,manual`),
@@ -673,6 +686,9 @@ async function cargarRatiosRef(){
 // ───────────────────────────── CÁLCULO ─────────────────────────────
 const baseDe = (c,f) => (BASE && BASE.dia[c]) ? BASE.dia[c][addDays(f,-364)] : undefined;
 const abierto = (c,f) => { const p=(D.pauta[c]||{})[f]; return p ? !!p.abierto : true; };
+const SERVICIOS = { cerrado:'Cerrado', mediodia:'Mediodía', mediodia_noche:'Mediodía y noche', noche:'Solo noche' };
+const servicioDe = (c,f) => { const p=(D.pauta[c]||{})[f]; if(!p) return 'mediodia'; return p.servicio || (p.abierto?'mediodia':'cerrado'); };
+const claseServ = s => s==='cerrado'?'off':s==='mediodia_noche'?'mn':s==='noche'?'noche':'';
 function pctSubida(c,m){ return +((D.subida[c]||{})[m] ?? 0); }
 function mixDe(c){ return D.mix[c] || {}; }
 
@@ -719,18 +735,19 @@ function renderDiario(){
   const delta = bMes ? (tMes-bMes)/bMes*100 : null;
   document.getElementById('ing-metrics').innerHTML = `
     <div class="metric"><div class="m-label">${MESES[mes-1]} ${y}</div><div class="m-value">${fmt(tMes)} €</div><div class="m-delta ${delta==null?'neu':delta>=0?'pos':'neg'}">${delta==null?'sin base':(delta>=0?'+':'')+delta.toFixed(1)+'% vs base'}</div></div>
-    <div class="metric"><div class="m-label">Base año anterior (mes)</div><div class="m-value">${fmt(bMes)} €</div><div class="m-delta neu">${BASE.origen.join(' · ')}</div></div>
+    <div class="metric"><div class="m-label">Base ${V.base_ejercicio||y-1} (mes)</div><div class="m-value">${fmt(bMes)} €</div><div class="m-delta neu">${BASE.origen.join(' · ')}</div></div>
     <div class="metric"><div class="m-label">Días con venta</div><div class="m-value">${dias}</div><div class="m-delta neu">${cerrados} cerrados por pauta</div></div>
     <div class="metric"><div class="m-label">Días en manual</div><div class="m-value">${manual}</div><div class="m-delta neu">no los toca el recálculo</div></div>
     <div class="metric"><div class="m-label">Total año ${centro}</div><div class="m-value">${fmt(tAnio)} €</div><div class="m-delta neu">todas las familias</div></div>`;
 
-  let h = `<thead><tr><th>Día</th><th>Base AA</th><th>%</th><th>Total</th><th></th>${fams.map(f=>`<th>${f} <span class="chip">${mix[f].pct}%</span></th>`).join('')}</tr></thead><tbody>`;
+  let h = `<thead><tr><th>Día</th><th>Base (${V.base_ejercicio||y-1})</th><th>%</th><th>Presupuesto ${y}</th><th></th>${fams.map(f=>`<th>${f} <span class="chip">${mix[f].pct}%</span></th>`).join('')}</tr></thead><tbody>`;
   const tf = {}; fams.forEach(f=>tf[f]=0); let tb=0;
   for(let d=1;d<=diasMes(y,mes);d++){
     const f=`${y}-${String(mes).padStart(2,'0')}-${String(d).padStart(2,'0')}`, r=rows[f]||{importe:0,base:null,manual:false};
     const b=baseDe(centro,f), ab=abierto(centro,f), dw=dow(f), p=pctSubida(centro,mes);
     tb+=(b||0);
-    h += `<tr class="${ab?'':'cerrado'} ${dw>=6?'finde':''}"><td>${d} <span style="color:var(--muted)">${DOW[dw-1]}</span>${ab?'':' <span class="chip cerrado">cerrado</span>'}</td>
+    const sv=servicioDe(centro,f);
+    h += `<tr class="${ab?'':'cerrado'} ${dw>=6?'finde':''}"><td>${d} <span style="color:var(--muted)">${DOW[dw-1]}</span>${ab?(sv==='mediodia_noche'?' <span class="chip" title="Mediodía y noche">2 serv.</span>':sv==='noche'?' <span class="chip" title="Solo noche">noche</span>':''):' <span class="chip cerrado">cerrado</span>'}</td>
       <td class="sub">${b==null?'—':fmt(b)}</td><td class="sub">${b!=null&&!r.manual&&ab?(p>=0?'+':'')+p+'%':''}</td>
       <td class="edit"><input type="text" inputmode="decimal" class="${r.manual?'manual':''}" value="${r.importe?fmt2(r.importe):''}" data-f="${f}" onchange="editDia(this)" onfocus="this.select()"></td>
       <td>${r.manual?`<span class="chip manual" title="Volver a automático" onclick="autoDia('${f}')">manual ✕</span>`:''}</td>
@@ -755,31 +772,34 @@ function autoDia(f){
 let paint=null;
 function renderPauta(){
   const y=V.ejercicio, P=D.pauta[centro]||{}, hoy=iso(new Date());
-  let abiertos=0, cerrados=0;
+  let abiertos=0, cerrados=0, dos=0, noches=0;
   let h='';
   for(let m=1;m<=12;m++){
     const n=diasMes(y,m), first=dow(`${y}-${String(m).padStart(2,'0')}-01`);
     let cells = DOW.map(d=>`<div class="dow">${d}</div>`).join('');
     for(let i=1;i<first;i++) cells+='<div class="d empty"></div>';
     let ab=0;
-    for(let d=1;d<=n;d++){ const f=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; const a=abierto(centro,f); if(a){ab++;abiertos++;} else cerrados++; cells+=`<div class="d ${a?'':'off'} ${f===hoy?'hoy':''}" data-f="${f}" onmousedown="pautaDown(event,'${f}')" onmouseenter="pautaOver('${f}')">${d}</div>`; }
+    for(let d=1;d<=n;d++){ const f=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; const sv=servicioDe(centro,f), a=sv!=='cerrado'; if(a){ab++;abiertos++; if(sv==='mediodia_noche') dos++; if(sv==='noche') noches++;} else cerrados++; cells+=`<div class="d ${claseServ(sv)} ${f===hoy?'hoy':''}" data-f="${f}" title="${SERVICIOS[sv]}" onmousedown="pautaDown(event,'${f}')" onmouseenter="pautaOver('${f}')">${d}</div>`; }
     h+=`<div class="cal"><h4>${MESES[m-1]} <span>${ab}/${n}</span></h4><div class="days">${cells}</div></div>`;
   }
   document.getElementById('cal-grid').innerHTML=h;
-  document.getElementById('pauta-resumen').textContent = `${abiertos} días abiertos · ${cerrados} cerrados`;
+  document.getElementById('pauta-resumen').textContent = `${abiertos} días abiertos (${dos} con mediodía y noche${noches?`, ${noches} solo noche`:''}) · ${cerrados} cerrados`;
   if(!document.getElementById('pauta-desde').value){ document.getElementById('pauta-desde').value=`${y}-01-01`; document.getElementById('pauta-hasta').value=`${y}-12-31`; }
 }
-function setPauta(f,ab){ const P=(D.pauta[centro] ||= {}); const cur=P[f]; if(cur && !!cur.abierto===ab) return; P[f]={...(cur||{}),abierto:ab}; markDirty('pauta'); }
-function pautaDown(e,f){ e.preventDefault(); paint = !abierto(centro,f); setPauta(f,paint); recalcSilencioso(); renderPauta(); }
-function pautaOver(f){ if(paint===null) return; setPauta(f,paint); const el=document.querySelector(`.d[data-f="${f}"]`); if(el) el.classList.toggle('off',!paint); }
+let modoPauta='mediodia';   // qué pinta el clic/arrastre: cerrado · mediodia · mediodia_noche · noche
+function setModoPauta(m,btn){ modoPauta=m; document.querySelectorAll('#pauta-modo button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); }
+// sv admite true/false (código antiguo) o un servicio
+function setPauta(f,sv){ if(sv===true) sv=modoPauta; if(sv===false) sv='cerrado'; const P=(D.pauta[centro] ||= {}); const cur=P[f]; if(cur && servicioDe(centro,f)===sv) return; P[f]={...(cur||{}),servicio:sv,abierto:sv!=='cerrado'}; markDirty('pauta'); }
+function pautaDown(e,f){ e.preventDefault(); paint = servicioDe(centro,f)===modoPauta ? 'cerrado' : modoPauta; setPauta(f,paint); recalcSilencioso(); renderPauta(); }
+function pautaOver(f){ if(paint===null) return; setPauta(f,paint); const el=document.querySelector(`.d[data-f="${f}"]`); if(el){ el.className='d '+claseServ(paint)+(el.classList.contains('hoy')?' hoy':''); el.title=SERVICIOS[paint]; } }
 document.addEventListener('mouseup',()=>{ if(paint!==null){ paint=null; recalcSilencioso(); renderPauta(); } });
 function aplicarRango(abrir){
   const a=document.getElementById('pauta-desde').value, b=document.getElementById('pauta-hasta').value; if(!a||!b||a>b) return toast('Rango no válido',true);
   const cierra=[...document.querySelectorAll('.pauta-dow:checked')].map(x=>+x.value);
-  for(let f=a; f<=b; f=addDays(f,1)){ if(f.slice(0,4)!==String(V.ejercicio)) continue; setPauta(f, abrir ? !cierra.includes(dow(f)) : false); }
+  for(let f=a; f<=b; f=addDays(f,1)){ if(f.slice(0,4)!==String(V.ejercicio)) continue; setPauta(f, abrir ? (cierra.includes(dow(f))?'cerrado':modoPauta) : 'cerrado'); }
   recalcSilencioso(); renderPauta(); toast(abrir?'Rango abierto':'Rango cerrado');
 }
-function pautaTodo(ab){ fechasAnio(V.ejercicio).forEach(f=>setPauta(f,ab)); recalcSilencioso(); renderPauta(); }
+function pautaTodo(ab){ fechasAnio(V.ejercicio).forEach(f=>setPauta(f,ab?modoPauta:'cerrado')); recalcSilencioso(); renderPauta(); }
 function recalcSilencioso(){ recalcularCentro(centro,true); }
 
 // ── parámetros ──
@@ -1280,7 +1300,7 @@ async function guardar(){
     loading(true,'Guardando…');
     const vid=V.id;
     if(dirtySet.has('pauta')){
-      const rows=[]; Object.keys(D.pauta).forEach(c=>Object.keys(D.pauta[c]).forEach(f=>{ const p=D.pauta[c][f]; rows.push({version_id:vid,centro:c,fecha:f,abierto:!!p.abierto,hora_apertura:p.hora_apertura||null,hora_cierre:p.hora_cierre||null,nota:p.nota||null}); }));
+      const rows=[]; Object.keys(D.pauta).forEach(c=>Object.keys(D.pauta[c]).forEach(f=>{ const p=D.pauta[c][f]; rows.push({version_id:vid,centro:c,fecha:f,abierto:!!p.abierto,servicio:p.servicio||(p.abierto?'mediodia':'cerrado'),hora_apertura:p.hora_apertura||null,hora_cierre:p.hora_cierre||null,nota:p.nota||null}); }));
       await sbUpsert('pre_pauta',rows,'version_id,centro,fecha');
     }
     if(dirtySet.has('subida')){
@@ -1460,7 +1480,7 @@ async function crearVersion(){
       if(par.length) await sbInsert('pre_parametros',par.map(r=>({...r,version_id:vid})));
       if(coef.length) await sbInsert('pre_coef_cuenta',coef.map(r=>({...r,version_id:vid})));
       // pauta: misma pauta desplazada 364 días (mismo día de la semana)
-      const pauta=await sbAll(`pre_pauta?${q}&select=centro,fecha,abierto,hora_apertura,hora_cierre`);
+      const pauta=await sbAll(`pre_pauta?${q}&select=centro,fecha,abierto,servicio,hora_apertura,hora_cierre`);
       const pv=versiones.find(v=>v.id===copiar); const shift=pv?(ej-pv.ejercicio)*364:0;
       const pRows=pauta.map(r=>({...r,version_id:vid,fecha:addDays(r.fecha,shift)})).filter(r=>r.fecha.slice(0,4)===String(ej));
       if(pRows.length) await sbUpsert('pre_pauta',pRows,'version_id,centro,fecha');

@@ -18,3 +18,14 @@ los centros.
 ## Versión 2027
 Está cargada con los importes revisados el 22-12-2026. Todos los días están en «manual»: el botón
 Recalcular no los cambia. Para que un día vuelva a la regla automática, pulsa su chip «manual ✕».
+
+## Pauta de apertura: servicios
+Arriba del calendario eliges qué vas a pintar: Cerrado, Mediodía, Mediodía y noche o Solo noche. Después
+haces clic en un día o arrastras para pintar varios. Si haces clic en un día que ya tiene ese valor, se
+cierra. Los botones «Abrir rango» y «Abrir todo el año» abren con el servicio elegido.
+
+Colores: rojo cerrado, verde claro mediodía (un servicio), verde oscuro mediodía y noche (dos servicios),
+morado solo noche. El texto junto a las herramientas dice cuántos días hay de cada tipo.
+
+En el Diario, los días con dos servicios llevan la marca «2 serv.» y los de solo noche la marca «noche».
+Por ahora el importe del día no cambia por el servicio; servirá para los ratios por servicio.
