@@ -124,6 +124,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
 .cal .d{height:24px;font-size:10px;display:flex;align-items:center;justify-content:center;border-radius:4px;cursor:pointer;background:var(--green-bg);color:var(--green-dark)}
 .cal .d.off{background:var(--red-bg);color:var(--red)}
 .cal .d.mn{background:var(--green);color:#fff}
+.r-centro td{font-size:10px;color:#777;background:#fafaf8}
 .cal .d.noche{background:var(--purple-bg);color:var(--purple)}
 .leyenda{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#555}.leyenda i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
 .cal .d.empty{background:transparent;cursor:default;padding:0;line-height:1}  /* .empty genérico (estados vacíos) lleva padding 40px: no debe afectar a las celdas del calendario */
@@ -195,7 +196,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v3.6</div>
+      <div class="side-version">Presupuesto · v3.7</div>
     </div>
   </aside>
 
@@ -395,14 +396,14 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
   <!-- ══ RESUMEN ══ -->
   <section class="section" id="sec-resumen">
     <div class="toolbar">
-      <div class="seg" id="seg-res"><button class="active" onclick="resCentro='TODOS';renderResumen()">TODOS</button></div>
       <div style="flex:1"></div>
       <button class="btn" onclick="descargarCompleto()">⬆ Descargar Excel completo (PyG + Ratios)</button>
     </div>
+    <div class="toolbar" style="margin-top:-4px"><span class="toolbar-label">Cuenta de resultados de:</span><div class="seg" id="seg-res"></div></div>
     <div class="metrics" id="res-metrics"></div>
     <div class="card">
       <div class="card-title">PyG presupuestado · <span id="res-centro"></span></div>
-      <div class="card-sub">Ventas desde el detalle diario por familia; compras y personal desde sus pestañas; el resto desde Otros gastos. En TODOS se excluye el mercado interno. Clic en un grupo para ver sus cuentas. </div>
+      <div class="card-sub" id="res-sub"></div>
       <div class="tbl-wrap"><table class="g" id="tbl-resumen"></table></div>
     </div>
   </section>
@@ -543,7 +544,7 @@ const MAP_CENTRO_NOMBRE = { 'BINIFADET BODEGA':'BODEGA','BINIFADET RESTAURANTE':
 const SIN_COMPRAS_PCT = ['BODEGA','PRODUCCION','ESTRUCTURA']; // compras a mano (Otros gastos)
 let BASEG = null;    // base de gastos del año anterior: {origen:[], data:{centro:{cuenta:[13]}}}
 let PYGHOJA = null;  // hoja PRESUPUESTO de datos.xlsx: {centro:{cuenta:[13]}} (referencia y carga inicial)
-let resCentro = 'TODOS', resExp = {};
+let resCentro = 'TODOS', resExp = {}, resExpCta = {};   // grupos y cuentas abiertos en el Resumen PyG
 const CANAL_SUMAS = { 'GENERICO':'ESTRUCTURA','PRODUCCION':'PRODUCCION' }; // Genérico (sin centro) va a Estructura
 
 const fmt = n => (n==null||isNaN(n)) ? '—' : Math.round(n).toLocaleString('es-ES');
@@ -1282,13 +1283,19 @@ function pygCentro(c){
   ctas.forEach(cta=>{ for(let m=1;m<=12;m++){ const cell=G[cta]?.[m]; const val=cell?.manual?cell.importe:(der[cta]?der[cta][m]:(cell?.importe||0)); if(val) put(cta,m,val); } });
   return out;
 }
-function pygTodos(){ const out={}; CENTROS.forEach(c=>{ const p=pygCentro(c); Object.keys(p).forEach(cta=>{ if(cuentaInfo(cta).tipo==='MERCADO INTERNO') return; const a=(out[cta] ||= Array(13).fill(0)); for(let m=1;m<=12;m++) a[m]=r2(a[m]+p[cta][m]); }); }); return out; }
+function pygTodosDe(PC){ const out={}; CENTROS.forEach(c=>{ const p=PC[c]; Object.keys(p).forEach(cta=>{ if(cuentaInfo(cta).tipo==='MERCADO INTERNO') return; const a=(out[cta] ||= Array(13).fill(0)); for(let m=1;m<=12;m++) a[m]=r2(a[m]+p[cta][m]); }); }); return out; }
+function pygTodos(){ const PC={}; CENTROS.forEach(c=>{ PC[c]=pygCentro(c); }); return pygTodosDe(PC); }
 function hojaPyg(c){ if(!PYGHOJA) return null; if(c!=='TODOS') return PYGHOJA[c]||{}; const out={}; Object.keys(PYGHOJA).forEach(cc=>Object.keys(PYGHOJA[cc]).forEach(cta=>{ if(cuentaInfo(cta).tipo==='MERCADO INTERNO') return; const a=(out[cta] ||= Array(13).fill(0)); for(let m=1;m<=12;m++) a[m]=r2(a[m]+PYGHOJA[cc][cta][m]); })); return out; }
 async function renderResumen(){
   document.getElementById('res-centro').textContent=resCentro;
   document.getElementById('seg-res').innerHTML=['TODOS',...CENTROS].map(c=>`<button class="${c===resCentro?'active':''}" onclick="resCentro='${c}';renderResumen()">${c}</button>`).join('');
   if(!BASEG){ loading(true,'Leyendo PyG…'); try{ await cargarBaseGastos(); CENTROS.forEach(c=>{ if(!Object.keys(gastosDe(c)).length && BASEG.data[c]) recalcGastos(c); }); } finally{ loading(false); } }
-  const P=resCentro==='TODOS'?pygTodos():pygCentro(resCentro), H=null;   // la hoja PRESUPUESTO del PyG ya no se muestra como referencia (v3.6)
+  const todos=resCentro==='TODOS';
+  const PC={}; CENTROS.forEach(c=>{ PC[c]=pygCentro(c); });   // PyG de cada centro (con su mercado interno)
+  const P=todos?pygTodosDe(PC):PC[resCentro], H=null;   // la hoja PRESUPUESTO del PyG ya no se muestra (v3.6)
+  document.getElementById('res-sub').innerHTML = todos
+    ? 'Suma de todos los centros <b>sin mercado interno</b> (compras y ventas internas se anulan entre sí). Ventas desde el detalle diario por familia; compras y personal desde sus pestañas; el resto desde Otros gastos. Clic en un grupo para ver sus cuentas y en una cuenta para ver el <b>detalle por centro</b>.'
+    : `Cuenta de resultados de <b>${resCentro}</b>, <b>con</b> sus compras y ventas internas (cuentas 600000101/201 y 700000101/201). Clic en un grupo para ver sus cuentas.`;
   const sum=a=>a.reduce((x,y)=>x+y,0);
   const grupos={}; Object.keys(P).forEach(cta=>{ const gi=cuentaInfo(cta); (grupos[gi.grupo+'|'+gi.grupo_desc] ||= []).push(cta); });
   const agg=ctas=>{ const a=Array(13).fill(0); ctas.forEach(cta=>{ for(let m=1;m<=12;m++) a[m]+=P[cta][m]; }); return a; };
@@ -1307,7 +1314,12 @@ async function renderResumen(){
   // Columnas: Concepto · Total ejercicio · (presupuesto del año base según hoja PyG · Dif) · meses
   const fila=(label,a,cls,extra='',hv=null)=>`<tr class="${cls}">${label}<td class="acc">${fmt(sum(a))}</td>${H?`<td class="sub">${hv==null?'':fmt(hv)}</td><td>${hv==null?'':`<span class="${sum(a)-hv>=0?'dv-pos':'dv-neg'}">${sum(a)-hv>0?'+':''}${fmt(sum(a)-hv)}</span>`}</td>`:''}${a.slice(1).map(v=>`<td>${v?fmt(v):''}</td>`).join('')}</tr>`;
   const grupoRows=(lista)=>lista.map(g=>{ const [gid,gd]=g.split('|'), a=agg(grupos[g]), open=resExp[g]; let h=fila(`<td style="cursor:pointer" onclick="resExp['${g}']=!resExp['${g}'];renderResumen()"><span class="chip">${open?'▾':'▸'}</span> <b>${gid}</b> ${gd}</td>`,a,'r-grp','',aggH(grupos[g]));
-    if(open) grupos[g].sort().forEach(cta=>{ h+=fila(`<td class="sub">&nbsp;&nbsp;&nbsp;${cta} ${cuentaInfo(cta).descripcion}</td>`,P[cta],'',``,H?(H[cta]?sum(H[cta]):0):null); }); return h; }).join('');
+    if(open) grupos[g].sort().forEach(cta=>{
+      if(!todos){ h+=fila(`<td class="sub">&nbsp;&nbsp;&nbsp;${cta} ${cuentaInfo(cta).descripcion}</td>`,P[cta],''); return; }
+      const oc=resExpCta[cta];
+      h+=fila(`<td class="sub" style="cursor:pointer" onclick="resExpCta['${cta}']=!resExpCta['${cta}'];renderResumen()">&nbsp;&nbsp;&nbsp;<span class="chip">${oc?'▾':'▸'}</span> ${cta} ${cuentaInfo(cta).descripcion}</td>`,P[cta],'');
+      if(oc) CENTROS.forEach(c=>{ const a=PC[c][cta]; if(!a||!a.some(x=>x)) return; h+=fila(`<td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↳ ${c}</td>`,a,'r-centro'); });
+    }); return h; }).join('');
   const yb=V.base_ejercicio||(V.ejercicio-1);
   let h=`<thead><tr><th>Concepto</th><th>Total ${V.ejercicio}</th>${H?`<th title="Hoja PRESUPUESTO del archivo datos.xlsx del módulo PyG: el presupuesto ${yb} que usa hoy el PyG">Ppto ${yb} (hoja PyG)</th><th>Dif</th>`:''}${MS.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>`;
   h+=grupoRows(ing)+fila('<td><b>TOTAL INGRESOS</b></td>',tIng,'r-total','',hIng);

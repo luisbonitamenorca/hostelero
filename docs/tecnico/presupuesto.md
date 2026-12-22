@@ -65,3 +65,9 @@ Se suman las compras internas directamente, sin pasar por `ventasInternas()`, pa
 entra como derivada `origen:'compras'` en Otros gastos, en `filasGastosDerivadas` y en el PyG; el guardado ya
 regeneraba BODEGA y PRODUCCION cuando cambian las compras, y `setParam` añade PRODUCCION cuando cambia su %.
 Bodega sigue con compras a mano en Otros gastos (añadir una entrada en RATIO_INTERNO bastaría para darle ratio).
+
+## v3.7 — Resumen PyG: detalle por centro (22-12-2026)
+`renderResumen` calcula `PC[c]=pygCentro(c)` una vez y agrega TODOS con `pygTodosDe(PC)` (excluye tipo
+MERCADO INTERNO). En TODOS cada cuenta es desplegable (`resExpCta`) y muestra una fila por centro con valor.
+El selector de centro (`#seg-res`) pasa a una fila propia con etiqueta, fuera del toolbar. v3.6 retiró la
+columna «Hoja PyG» (`H=null`); `hojaPyg()` sigue existiendo para la carga inicial de gastos.

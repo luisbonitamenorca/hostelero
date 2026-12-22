@@ -51,3 +51,9 @@ las compras internas de comida en un centro, las ventas y compras de Producción
 ## Resumen PyG: columnas
 «Total 2027» es la suma de los doce meses de este presupuesto y va la primera; después, los meses. La antigua
 columna «Hoja PyG» (presupuesto del año base en el Excel del PyG) se retiró el 22-12-2026 a petición de Luis.
+
+## Resumen PyG: por centro y detalle
+Encima de las cifras eliges «Cuenta de resultados de: TODOS» o un centro. En TODOS se suma el grupo sin el
+mercado interno, porque las compras y ventas internas se anulan entre sí; en un centro concreto sí aparecen sus
+compras internas (600000101 y 600000201) y, en Bodega y Producción, sus ventas internas (700000101 y 700000201).
+En TODOS, dentro de cada grupo puedes abrir una cuenta y ver el reparto por centro.
