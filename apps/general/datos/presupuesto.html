@@ -183,6 +183,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </div>
     <nav class="tabs">
       <button class="tab active" onclick="showTab('ingresos',this)">💶 Ingresos</button>
+      <button class="tab" onclick="irResumenIngresos(this)">📈 Resumen ingresos</button>
       <button class="tab" onclick="showTab('compras',this)">🛒 Compras</button>
       <button class="tab" onclick="showTab('personal',this)">👥 Personal</button>
       <button class="tab" onclick="showTab('gastos',this)">📑 Otros gastos</button>
@@ -558,6 +559,8 @@ function loading(on,msg){ document.getElementById('loading').classList.toggle('o
 let toastT; function toast(msg,err){ const t=document.getElementById('toast'); t.textContent=msg; t.className='on'+(err?' err':''); clearTimeout(toastT); toastT=setTimeout(()=>t.className='',err?6000:2600); }
 function status(kind,label){ document.getElementById('status-dot').className='status-dot '+kind; document.getElementById('status-label').textContent=label; }
 let tabActual='ingresos';
+// Acceso directo desde el menú lateral a Ingresos → Resumen (base vs presupuesto)
+function irResumenIngresos(btn){ showTab('ingresos',btn); setSub('resumen',document.querySelector('#seg-ing button:last-child')); }
 function showTab(id,btn){ tabActual=id; document.querySelectorAll('.section').forEach(s=>s.classList.remove('active')); document.getElementById('sec-'+id).classList.add('active'); document.querySelectorAll('.side-nav .tab').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); renderTab(); }
 function renderTab(){ if(!D) return; if(tabActual==='ingresos') renderIngresos(); if(tabActual==='compras') renderCompras(); if(tabActual==='personal') renderPersonal(); if(tabActual==='gastos') renderGastos(); if(tabActual==='resumen') renderResumen(); if(tabActual==='ajustes') renderAjustes(); }
 function setSubPer(s,btn){ subPer=s; document.querySelectorAll('#seg-per button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); ['plantilla','horas','resumen'].forEach(k=>document.getElementById('per-'+k).style.display=(k===s?'':'none')); renderPersonal(); }
