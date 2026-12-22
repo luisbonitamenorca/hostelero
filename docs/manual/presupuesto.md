@@ -20,9 +20,9 @@ Está cargada con los importes revisados el 22-12-2026. Todos los días están e
 Recalcular no los cambia. Para que un día vuelva a la regla automática, pulsa su chip «manual ✕».
 
 ## Pauta de apertura: servicios
-Arriba del calendario eliges qué vas a pintar: Cerrado, Mediodía, Mediodía y noche o Solo noche. Después
-haces clic en un día o arrastras para pintar varios. Si haces clic en un día que ya tiene ese valor, se
-cierra. Los botones «Abrir rango» y «Abrir todo el año» abren con el servicio elegido.
+Cada clic en un día pasa al estado siguiente: cerrado → mediodía → mediodía y noche → solo noche → cerrado.
+Si arrastras, pinta los demás días con el estado al que acabas de llegar. Para rangos y «todo el año»,
+eliges el estado en «Abrir con» y los botones «Abrir rango» y «Abrir todo el año» lo aplican.
 
 Colores: rojo cerrado, verde claro mediodía (un servicio), verde oscuro mediodía y noche (dos servicios),
 morado solo noche. El texto junto a las herramientas dice cuántos días hay de cada tipo.

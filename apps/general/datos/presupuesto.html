@@ -244,9 +244,9 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     <div id="sub-pauta" style="display:none">
       <div class="card">
         <div class="card-title">Pauta de apertura · <span id="pauta-centro"></span></div>
-        <div class="card-sub">Elige qué pintas (cerrado, mediodía, mediodía y noche, o solo noche) y haz clic en un día o arrastra para pintar varios; clic sobre un día que ya tiene ese valor lo cierra. O define un rango y los días de cierre semanal. Un día cerrado presupuesta 0 (salvo que esté en manual). Sin pauta definida, el día se considera abierto a mediodía.</div>
+        <div class="card-sub">Cada clic en un día pasa al estado siguiente: cerrado → mediodía → mediodía y noche → solo noche → cerrado. Si arrastras, pinta los demás días con el estado al que acabas de llegar. Para rangos y «todo el año», elige el estado en «Abrir con» y define el rango y los días de cierre semanal. Un día cerrado presupuesta 0 (salvo que esté en manual). Sin pauta definida, el día se considera abierto a mediodía.</div>
         <div class="pauta-tools">
-          <span class="toolbar-label">Pintar:</span>
+          <span class="toolbar-label">Abrir con:</span>
           <div class="seg" id="pauta-modo">
             <button onclick="setModoPauta('cerrado',this)">Cerrado</button>
             <button class="active" onclick="setModoPauta('mediodia',this)">Mediodía</button>
@@ -790,7 +790,8 @@ let modoPauta='mediodia';   // qué pinta el clic/arrastre: cerrado · mediodia 
 function setModoPauta(m,btn){ modoPauta=m; document.querySelectorAll('#pauta-modo button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); }
 // sv admite true/false (código antiguo) o un servicio
 function setPauta(f,sv){ if(sv===true) sv=modoPauta; if(sv===false) sv='cerrado'; const P=(D.pauta[centro] ||= {}); const cur=P[f]; if(cur && servicioDe(centro,f)===sv) return; P[f]={...(cur||{}),servicio:sv,abierto:sv!=='cerrado'}; markDirty('pauta'); }
-function pautaDown(e,f){ e.preventDefault(); paint = servicioDe(centro,f)===modoPauta ? 'cerrado' : modoPauta; setPauta(f,paint); recalcSilencioso(); renderPauta(); }
+const CICLO_SERVICIO=['cerrado','mediodia','mediodia_noche','noche'];   // cada clic pasa al siguiente
+function pautaDown(e,f){ e.preventDefault(); const cur=servicioDe(centro,f); paint = CICLO_SERVICIO[(CICLO_SERVICIO.indexOf(cur)+1)%CICLO_SERVICIO.length]; setPauta(f,paint); recalcSilencioso(); renderPauta(); }
 function pautaOver(f){ if(paint===null) return; setPauta(f,paint); const el=document.querySelector(`.d[data-f="${f}"]`); if(el){ el.className='d '+claseServ(paint)+(el.classList.contains('hoy')?' hoy':''); el.title=SERVICIOS[paint]; } }
 document.addEventListener('mouseup',()=>{ if(paint!==null){ paint=null; recalcSilencioso(); renderPauta(); } });
 function aplicarRango(abrir){
