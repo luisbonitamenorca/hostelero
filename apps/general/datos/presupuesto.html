@@ -195,7 +195,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v3</div>
+      <div class="side-version">Presupuesto · v3.2</div>
     </div>
   </aside>
 
@@ -205,6 +205,8 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
       <label class="header-label" for="sel-version">Versión</label>
       <select id="sel-version" class="hdr-select" onchange="cambiarVersion(this.value)"></select>
       <span class="chip ok" id="chip-vigente" style="display:none">vigente</span>
+      <button class="btn btn-sm" onclick="editarVersion(V&&V.id)" title="Cambiar nombre, año base o mes de cierre de este presupuesto">✎</button>
+      <button class="btn btn-sm" onclick="abrirNuevaVersion()" title="Crear un presupuesto nuevo (otro ejercicio u otro escenario del mismo año)">＋ Nuevo presupuesto</button>
       <div class="seg" id="seg-centro"></div>
     </div>
     <div class="header-controls">
@@ -410,9 +412,9 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     <div class="two">
       <div class="card">
         <div class="card-title">Versiones</div>
-        <div class="card-sub">Un presupuesto por ejercicio. La versión <b>vigente</b> es la que leerán Ratios y PyG cuando se conecten.</div>
+        <div class="card-sub">Puede haber varios presupuestos por ejercicio (escenarios). El <b>vigente</b> es el que leerán Ratios y PyG cuando se conecten.</div>
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-versiones"></table></div>
-        <div style="margin-top:10px"><button class="btn btn-g" onclick="abrirNuevaVersion()">+ Nueva versión</button></div>
+        <div style="margin-top:10px"><button class="btn btn-g" onclick="abrirNuevaVersion()">＋ Nuevo presupuesto</button></div>
       </div>
       <div class="card">
         <div class="card-title">Parámetros de la versión</div>
@@ -435,16 +437,31 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
 <!-- MODAL nueva versión -->
 <div class="modal-overlay" id="modal-version">
   <div class="modal">
-    <h3>Nueva versión de presupuesto</h3>
-    <p>El año base es el real de referencia. El mes de cierre indica hasta qué mes hay real; el resto se completa con el presupuesto vigente del año base.</p>
-    <div class="row"><label>Ejercicio</label><input class="inp" type="number" id="nv-ejercicio"></div>
-    <div class="row"><label>Nombre</label><input class="inp" type="text" id="nv-nombre" value="Presupuesto"></div>
+    <h3>Nuevo presupuesto</h3>
+    <p>Puedes tener varios presupuestos del mismo ejercicio (escenarios) con nombres distintos; el <b>vigente</b> es el que leerán Ratios y PyG. El año base es el real de referencia y el mes de cierre indica hasta qué mes hay real; el resto se completa con el presupuesto vigente del año base.</p>
+    <div class="row"><label>Nombre</label><input class="inp" type="text" id="nv-nombre" placeholder="p. ej. Presupuesto, Escenario prudente, Con terraza nueva…" onkeydown="if(event.key==='Enter') crearVersion()"></div>
+    <div class="row"><label>Ejercicio</label><input class="inp" type="number" id="nv-ejercicio" onchange="sugerirNombreVersion()"></div>
+    <div class="row"><label>Copiar pauta, mix y parámetros de</label><select class="inp hdr-select" id="nv-copiar"><option value="">— empezar vacío —</option></select></div>
     <div class="row"><label>Año base (real)</label><input class="inp" type="number" id="nv-base"></div>
     <div class="row"><label>Último mes cerrado del base</label><input class="inp" type="number" id="nv-mes" min="0" max="12" value="12"></div>
-    <div class="row"><label>Copiar drivers de</label><select class="inp hdr-select" id="nv-copiar"><option value="">— vacía —</option></select></div>
     <div class="modal-btns">
       <button class="btn" onclick="cerrarModal('modal-version')">Cancelar</button>
-      <button class="btn btn-g" onclick="crearVersion()">Crear</button>
+      <button class="btn btn-g" onclick="crearVersion()">Crear presupuesto</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL editar versión -->
+<div class="modal-overlay" id="modal-editar">
+  <div class="modal">
+    <h3>Editar presupuesto</h3>
+    <p>Cambia el nombre, el año base o el mes de cierre. Los datos del presupuesto no se tocan.</p>
+    <div class="row"><label>Nombre</label><input class="inp" type="text" id="ev-nombre" onkeydown="if(event.key==='Enter') guardarEdicionVersion()"></div>
+    <div class="row"><label>Año base (real)</label><input class="inp" type="number" id="ev-base"></div>
+    <div class="row"><label>Último mes cerrado del base</label><input class="inp" type="number" id="ev-mes" min="0" max="12"></div>
+    <div class="modal-btns">
+      <button class="btn" onclick="cerrarModal('modal-editar')">Cancelar</button>
+      <button class="btn btn-g" onclick="guardarEdicionVersion()">Guardar</button>
     </div>
   </div>
 </div>
@@ -659,7 +676,7 @@ async function cargarBase(){
   const y = V.base_ejercicio || (V.ejercicio-1), mc = V.mes_cierre_base==null?12:+V.mes_cierre_base;
   const add = (c,f,fam,imp)=>{ (BASE.dia[c] ||= {})[f] = r2(((BASE.dia[c]||{})[f]||0)+imp); const F=(BASE.fam[c] ||= {}); F[fam]=r2((F[fam]||0)+imp); };
   if(mc>=1){
-    const real = await sbAll(`v_ingresos_real_dia?fecha=gte.${y}-01-01&fecha=lte.${y}-${String(mc).padStart(2,'0')}-31&select=fecha,centro,familia,importe`);
+    const real = await sbAll(`v_ingresos_real_dia?fecha=gte.${y}-01-01&fecha=lte.${y}-${String(mc).padStart(2,'0')}-${String(diasMes(y,mc)).padStart(2,'0')}&select=fecha,centro,familia,importe`);   // último día real del mes (antes '-31' fallaba con meses de 30 días)
     real.forEach(r=>add(r.centro,r.fecha,r.familia,+r.importe));
     if(real.length) BASE.origen.push(`real ${y} hasta ${MS[mc-1]} (${real.length} filas)`);
   }
@@ -1457,11 +1474,20 @@ function nuevaTablaConvenio(){
   markDirty('convenio'); renderConvenio(); toast(`Tabla ${fe} creada: edita los brutos y guarda`);
 }
 function setParam(k,v){ D.params[k]=+v||0; markDirty('params'); CENTROS.forEach(c=>{ if(plantillaDe(c).length) recalcCentros.add(c); }); renderConvenio(); }
+function sugerirNombreVersion(){
+  const y=+document.getElementById('nv-ejercicio').value, n=document.getElementById('nv-nombre');
+  const hay=versiones.filter(v=>v.ejercicio===y).length;
+  n.value = hay ? `Escenario ${hay+1}` : 'Presupuesto';
+  document.getElementById('nv-base').value=y-1;
+}
 function abrirNuevaVersion(){
   const y=(versiones[0]?.ejercicio||new Date().getFullYear())+ (versiones.length?1:0);
-  document.getElementById('nv-ejercicio').value=y; document.getElementById('nv-base').value=y-1; document.getElementById('nv-nombre').value='Presupuesto'; document.getElementById('nv-mes').value=versiones.length?9:12;
-  document.getElementById('nv-copiar').innerHTML='<option value="">— vacía —</option>'+versiones.map(v=>`<option value="${v.id}">${v.ejercicio} · ${v.nombre}</option>`).join('');
+  document.getElementById('nv-ejercicio').value=y; document.getElementById('nv-mes').value=versiones.length?9:12;
+  const ref=versiones.find(v=>v.vigente)||versiones[0];
+  document.getElementById('nv-copiar').innerHTML='<option value="">— empezar vacío —</option>'+versiones.map(v=>`<option value="${v.id}" ${ref&&v.id===ref.id?'selected':''}>${v.ejercicio} · ${v.nombre}${v.vigente?' ★':''}</option>`).join('');
+  sugerirNombreVersion();
   document.getElementById('modal-version').classList.add('open');
+  setTimeout(()=>{ const n=document.getElementById('nv-nombre'); n.focus(); n.select(); },50);
 }
 async function crearVersion(){
   const ej=+document.getElementById('nv-ejercicio').value, nombre=document.getElementById('nv-nombre').value.trim()||'Presupuesto';
@@ -1490,7 +1516,7 @@ async function crearVersion(){
     }
     versiones = await sbFetch(`pre_versiones?cuenta_id=eq.${CUENTA_ID}&order=ejercicio.desc,nombre`);
     fillVersionSelect(); await cambiarVersion(nv.id); renderAjustes();
-    toast(`Versión ${ej} creada. Ahora: Recalcular cada centro (o Carga inicial).`);
+    toast(`Presupuesto «${nombre}» ${ej} creado${copiar?' con la pauta, el mix y los parámetros copiados':''}. Ahora: Recalcular cada centro (o Carga inicial).`);
   }catch(e){ toast('Error: '+e.message,true); console.error(e); }
   finally{ loading(false); }
 }
@@ -1503,13 +1529,21 @@ async function marcarVigente(id){
     document.getElementById('chip-vigente').style.display = V?.vigente?'':'none'; toast('Versión vigente actualizada');
   }catch(e){ toast('Error: '+e.message,true); } finally{ loading(false); }
 }
-async function editarVersion(id){
+let editandoVersion=null;
+function editarVersion(id){
   const v=versiones.find(x=>x.id===id); if(!v) return;
-  const nombre=prompt('Nombre de la versión',v.nombre); if(nombre===null) return;
-  const base=prompt('Año base (real de referencia)',v.base_ejercicio??v.ejercicio-1); if(base===null) return;
-  const mc=prompt('Último mes cerrado del año base (0-12)',v.mes_cierre_base??12); if(mc===null) return;
-  try{ await sbFetch(`pre_versiones?id=eq.${id}`,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({nombre:nombre.trim()||v.nombre,base_ejercicio:+base||null,mes_cierre_base:+mc})});
+  editandoVersion=id;
+  document.getElementById('ev-nombre').value=v.nombre; document.getElementById('ev-base').value=v.base_ejercicio??v.ejercicio-1; document.getElementById('ev-mes').value=v.mes_cierre_base??12;
+  document.getElementById('modal-editar').classList.add('open');
+  setTimeout(()=>{ const n=document.getElementById('ev-nombre'); n.focus(); n.select(); },50);
+}
+async function guardarEdicionVersion(){
+  const id=editandoVersion, v=versiones.find(x=>x.id===id); if(!v) return;
+  const nombre=document.getElementById('ev-nombre').value.trim()||v.nombre, base=+document.getElementById('ev-base').value||null, mc=+document.getElementById('ev-mes').value;
+  cerrarModal('modal-editar');
+  try{ await sbFetch(`pre_versiones?id=eq.${id}`,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({nombre,base_ejercicio:base,mes_cierre_base:mc})});
     versiones = await sbFetch(`pre_versiones?cuenta_id=eq.${CUENTA_ID}&order=ejercicio.desc,nombre`); fillVersionSelect(); renderAjustes(); if(V&&V.id===id) await cambiarVersion(id);
+    toast(`Presupuesto «${nombre}» guardado.`);
   }catch(e){ toast('Error: '+e.message,true); }
 }
 async function borrarVersion(id){

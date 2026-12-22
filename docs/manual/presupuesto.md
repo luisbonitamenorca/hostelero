@@ -29,3 +29,9 @@ morado solo noche. El texto junto a las herramientas dice cuántos días hay de 
 
 En el Diario, los días con dos servicios llevan la marca «2 serv.» y los de solo noche la marca «noche».
 Por ahora el importe del día no cambia por el servicio; servirá para los ratios por servicio.
+
+## Crear otro presupuesto o renombrarlo
+Arriba, junto al selector de versión, «＋ Nuevo presupuesto» abre el formulario: pones el nombre (por
+ejemplo «Escenario prudente»), el ejercicio y de qué presupuesto copiar la pauta, el mix y los parámetros.
+Puede haber varios presupuestos del mismo año; el marcado con ★ es el vigente, el que leerán Ratios y PyG.
+El lápiz «✎» cambia el nombre, el año base o el mes de cierre del presupuesto que tienes abierto.

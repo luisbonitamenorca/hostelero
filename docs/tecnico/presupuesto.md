@@ -40,3 +40,11 @@ En el HTML: `modoPauta` (qué pinta el clic/arrastre), `servicioDe(c,f)`, `clase
 El recálculo de ingresos sigue dependiendo solo de abierto/cerrado; el servicio es la base para ratios
 o datos por servicio más adelante.
 Rótulos del Diario: «Base (año base)» y «Presupuesto (ejercicio)» en vez de «Base AA» y «Total».
+
+## v3.2 — nuevo presupuesto desde la cabecera (22-12-2026)
+Botones «＋ Nuevo presupuesto» y «✎» (editar nombre / año base / mes de cierre) junto al selector de versión.
+El formulario de alta pide el nombre primero (`sugerirNombreVersion()`: «Presupuesto» si el ejercicio no
+tiene ninguno, «Escenario N» si ya hay) y preselecciona copiar pauta, mix y parámetros de la versión vigente.
+La edición usa un modal (`modal-editar`, `guardarEdicionVersion()`) en vez de `prompt()`.
+Corregido en `cargarBase()`: el filtro de fecha usaba `-31` como último día del mes de cierre y fallaba con
+meses de 30 días (p. ej. mes de cierre 9 → «2026-09-31»), lo que dejaba la versión a medio cargar.
