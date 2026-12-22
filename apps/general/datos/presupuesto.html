@@ -191,7 +191,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v1</div>
+      <div class="side-version">Presupuesto · v2</div>
     </div>
   </aside>
 
@@ -220,6 +220,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
         <button onclick="setSub('pauta',this)">Pauta (días abiertos)</button>
         <button onclick="setSub('param',this)">% subida y mix familias</button>
         <button onclick="setSub('anual',this)">Anual (todos los centros)</button>
+        <button onclick="setSub('resumen',this)">Resumen (base vs presupuesto)</button>
       </div>
       <div style="flex:1"></div>
       <button class="btn" onclick="abrirCargaInicial()">⬇ Carga inicial desde Ratios</button>
@@ -287,6 +288,14 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
         <div class="card-sub">Fila "Ratios hoy" = tabla <code>presupuesto</code> que usa Ratios ahora mismo (solo referencia, no se toca).</div>
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-anual"></table></div>
       </div>
+    </div>
+
+    <div id="sub-resumen" style="display:none">
+      <div class="metrics" id="res-ing-metrics"></div>
+      <div class="card" style="margin-bottom:10px">
+        <div class="card-sub" id="res-ing-nota">Por centro y mes: días abiertos y ventas del año base frente al presupuesto. La diferencia sale solo de los días de apertura y de los ajustes manuales. Días base = días con más de 300 € de venta; días presupuesto = pauta de apertura.</div>
+      </div>
+      <div id="res-ing-bloques"></div>
     </div>
   </section>
 
@@ -552,7 +561,7 @@ let tabActual='ingresos';
 function showTab(id,btn){ tabActual=id; document.querySelectorAll('.section').forEach(s=>s.classList.remove('active')); document.getElementById('sec-'+id).classList.add('active'); document.querySelectorAll('.side-nav .tab').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); renderTab(); }
 function renderTab(){ if(!D) return; if(tabActual==='ingresos') renderIngresos(); if(tabActual==='compras') renderCompras(); if(tabActual==='personal') renderPersonal(); if(tabActual==='gastos') renderGastos(); if(tabActual==='resumen') renderResumen(); if(tabActual==='ajustes') renderAjustes(); }
 function setSubPer(s,btn){ subPer=s; document.querySelectorAll('#seg-per button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); ['plantilla','horas','resumen'].forEach(k=>document.getElementById('per-'+k).style.display=(k===s?'':'none')); renderPersonal(); }
-function setSub(s,btn){ sub=s; document.querySelectorAll('#seg-ing button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); ['diario','pauta','param','anual'].forEach(k=>document.getElementById('sub-'+k).style.display=(k===s?'':'none')); renderIngresos(); }
+function setSub(s,btn){ sub=s; document.querySelectorAll('#seg-ing button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); ['diario','pauta','param','anual','resumen'].forEach(k=>document.getElementById('sub-'+k).style.display=(k===s?'':'none')); renderIngresos(); }
 function cerrarModal(id){ document.getElementById(id).classList.remove('open'); }
 
 // ───────────────────────────── ARRANQUE ─────────────────────────────
@@ -696,6 +705,7 @@ function renderIngresos(){
   if(sub==='pauta') renderPauta();
   if(sub==='param') renderParam();
   if(sub==='anual') renderAnual();
+  if(sub==='resumen') renderResumenIngresos();
 }
 
 function renderDiario(){
@@ -810,6 +820,42 @@ function renderAnual(){
   });
   h+=`</tbody><tfoot><tr class="r-total"><td>TOTAL</td>${tm.map(v=>`<td>${fmt(v)}</td>`).join('')}</tr>${hayR?`<tr class="r-total"><td class="sub">Ratios hoy</td>${tr.map(v=>`<td class="sub">${fmt(v)}</td>`).join('')}</tr>`:''}</tfoot>`;
   document.getElementById('tbl-anual').innerHTML=h;
+}
+
+// ── resumen ingresos: año base vs presupuesto, por centro y mes ──
+const UMBRAL_ABIERTO = 300;   // un día del año base cuenta como abierto si vendió más de esto
+function resumenCentro(c){
+  const y=V.ejercicio, db=Array(13).fill(0), vb=Array(13).fill(0), dp=Array(13).fill(0), vp=Array(13).fill(0);
+  const B=(BASE&&BASE.dia[c])||{}; const umbral=c==='BODEGA'?0:UMBRAL_ABIERTO;   // Bodega vende a empresas: cualquier día con venta cuenta
+  Object.keys(B).forEach(f=>{ const m=+f.slice(5,7); vb[m]+=B[f]; if(Math.abs(B[f])>umbral) db[m]++; });
+  const R=D.dia[c]||{}, P=D.pauta[c]||{}, hayPauta=Object.keys(P).length>0;
+  fechasAnio(y).forEach(f=>{ const m=+f.slice(5,7); vp[m]+=(R[f]?.importe||0); if(hayPauta ? !!P[f]?.abierto : (R[f]?.importe||0)>0) dp[m]++; });
+  [db,vb,dp,vp].forEach(a=>{ a[0]=a.slice(1).reduce((s,v)=>s+v,0); });   // [0] = total año
+  return {db,vb,dp,vp};
+}
+function renderResumenIngresos(){
+  const y=V.ejercicio, yb=V.base_ejercicio||(y-1);
+  const centros=CENTROS.filter(c=>totalAnio(c)||Object.keys((BASE&&BASE.dia[c])||{}).length);
+  const G={db:Array(13).fill(0),vb:Array(13).fill(0),dp:Array(13).fill(0),vp:Array(13).fill(0)};
+  const pct=(a,b)=>Math.abs(b)>=1?`<span class="${a-b>=0?'dv-pos':'dv-neg'}">${a-b>=0?'+':''}${((a-b)/Math.abs(b)*100).toFixed(1)}%</span>`:'';
+  const dif=(a,b)=>`<span class="${a-b>=0?'dv-pos':'dv-neg'}">${a-b>0?'+':''}${fmt(a-b)}</span>`;
+  const bloque=(titulo,subt,r,conDias=true)=>{
+    let h=`<div class="card" style="margin-bottom:12px"><div class="card-title">${titulo}</div>${subt?`<div class="card-sub">${subt}</div>`:''}<div class="tbl-wrap" style="max-height:none"><table class="g"><thead><tr><th>Mes</th><th>Días ${yb}</th><th>Ventas ${yb}</th><th>Días ${y}</th><th>Presupuesto ${y}</th><th>Diferencia €</th><th>Dif. %</th></tr></thead><tbody>`;
+    for(let m=1;m<=12;m++){ if(!r.vb[m]&&!r.vp[m]&&!r.db[m]&&!r.dp[m]) continue;
+      h+=`<tr><td>${MESES[m-1]}</td><td class="sub">${conDias&&r.db[m]?r.db[m]:''}</td><td class="sub">${r.vb[m]?fmt(r.vb[m]):''}</td><td>${conDias&&r.dp[m]?r.dp[m]:''}</td><td class="acc">${r.vp[m]?fmt(r.vp[m]):''}</td><td>${(r.vb[m]||r.vp[m])?dif(r.vp[m],r.vb[m]):''}</td><td>${pct(r.vp[m],r.vb[m])}</td></tr>`; }
+    h+=`</tbody><tfoot><tr class="r-total"><td>TOTAL</td><td>${conDias?r.db[0]:''}</td><td>${fmt(r.vb[0])}</td><td>${conDias?r.dp[0]:''}</td><td>${fmt(r.vp[0])}</td><td>${dif(r.vp[0],r.vb[0])}</td><td>${pct(r.vp[0],r.vb[0])}</td></tr></tfoot></table></div></div>`;
+    return h; };
+  let h='';
+  centros.forEach(c=>{ const r=resumenCentro(c); ['db','vb','dp','vp'].forEach(k=>{ for(let m=0;m<=12;m++) G[k][m]+=r[k][m]; }); h+=bloque(c, c==='BODEGA'?'Sin pauta de apertura: los días son los días con venta (cualquier importe).':'', r); });
+  h+=bloque(`TOTAL ${centros.length} centros`,'Suma de los centros (Bodega incluye la venta interna a los propios centros). Los días son la suma de días-centro.',G);
+  document.getElementById('res-ing-bloques').innerHTML=h;
+  const d=G.vp[0]-G.vb[0];
+  document.getElementById('res-ing-metrics').innerHTML=`
+    <div class="metric"><div class="m-label">Presupuesto ${y}</div><div class="m-value">${fmt(G.vp[0])} €</div><div class="m-delta neu">${centros.length} centros</div></div>
+    <div class="metric"><div class="m-label">Base ${yb}</div><div class="m-value">${fmt(G.vb[0])} €</div><div class="m-delta neu">${BASE?BASE.origen.join(' · '):''}</div></div>
+    <div class="metric"><div class="m-label">Diferencia</div><div class="m-value ${d>=0?'dv-pos':'dv-neg'}">${d>0?'+':''}${fmt(d)} €</div><div class="m-delta ${d>=0?'pos':'neg'}">${G.vb[0]?((d/G.vb[0])*100).toFixed(1)+'% vs base':''}</div></div>
+    <div class="metric"><div class="m-label">Días abiertos ${y}</div><div class="m-value">${G.dp[0]}</div><div class="m-delta neu">suma de días-centro (pauta)</div></div>
+    <div class="metric"><div class="m-label">Días abiertos ${yb}</div><div class="m-value">${G.db[0]}</div><div class="m-delta neu">días con venta > ${UMBRAL_ABIERTO} €</div></div>`;
 }
 
 // ───────────────────────────── COMPRAS ─────────────────────────────
