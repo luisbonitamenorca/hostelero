@@ -64,3 +64,6 @@ diferencia entre el presupuesto y ese real. En la vista por centro y en el detal
 En TODOS puedes elegir la vista «Mensualizado» (meses) o «Por negocio» (un centro por columna, con sus compras y
 ventas internas; la columna «Elim. interno» las anula para que la suma cuadre con el Total). Pulsar un centro en la
 barra superior también cambia la cuenta de resultados que ves.
+
+Al cambiar el % de subida de un mes, los días marcados como manuales también suben o bajan en la misma proporción
+(mantienen su forma); los demás se recalculan desde la base.

@@ -196,7 +196,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v3.9</div>
+      <div class="side-version">Presupuesto · v3.10</div>
     </div>
   </aside>
 
@@ -842,7 +842,13 @@ function renderParam(){
   document.getElementById('mix-total').textContent = Math.abs(tot-100)<0.05 ? 'Suma 100 ✓' : `Suma ${tot.toFixed(2)}% (debe ser 100)`;
   document.getElementById('sel-add-fam').innerHTML = fams.filter(f=>!mix[f]).map(f=>`<option>${f}</option>`).join('');
 }
-function setSubida(m,v){ (D.subida[centro] ||= {})[m]=+v||0; markDirty('subida'); recalcSilencioso(); }
+// Cambiar el % de un mes: los días no manuales se recalculan desde la base; los manuales (p. ej. cargados desde Excel) se escalan
+// por (1+nuevo)/(1+anterior), para que conserven su forma pero suban o bajen con el mes.
+function setSubida(m,v){
+  const ant=pctSubida(centro,m), nuevo=+v||0, factor=(1+nuevo/100)/(1+ant/100);
+  if(factor!==1 && isFinite(factor)){ const rows=D.dia[centro]||{}; Object.keys(rows).forEach(f=>{ if(+f.slice(5,7)!==m) return; const r=rows[f]; if(r.manual && r.importe) r.importe=r2(r.importe*factor); }); markDirty('dia:'+centro); recalcCentros.add(centro); }
+  (D.subida[centro] ||= {})[m]=nuevo; markDirty('subida'); recalcSilencioso();
+}
 function setMix(f,v){ (D.mix[centro] ||= {})[f].pct=+v||0; markDirty('mix'); recalcCentros.add(centro); markDirty('dia:'+centro); renderParam(); }
 function addFamilia(){ const f=document.getElementById('sel-add-fam').value; if(!f) return; (D.mix[centro] ||= {})[f]={pct:0,ref:null}; markDirty('mix'); renderParam(); }
 function delMix(f){ delete D.mix[centro][f]; markDirty('mix'); recalcCentros.add(centro); markDirty('dia:'+centro); renderParam(); }

@@ -88,3 +88,9 @@ tipo MERCADO INTERNO) de forma que Total = Σ centros + eliminación y coincide 
 7001/6001 aparecen con total 0. % por centro: resultado, compras (incluye internas) y personal sobre ventas 7000.
 `setCentro` sincroniza `resCentro` cuando la pestaña activa es el Resumen: pulsar un centro en la barra superior
 cambia la cuenta de resultados (antes solo lo hacía el selector propio del Resumen, y parecía que faltaban las compras internas).
+
+## v3.10 — El % de subida del mes también escala los días manuales (23-12-2026)
+`setSubida(m,v)` calcula `factor=(1+nuevo)/(1+anterior)` y multiplica por él el importe de los días **manuales** del mes
+antes de recalcular (los no manuales se recalculan desde la base como siempre). Motivo: la carga desde Excel marca
+cada día como manual, así que en 2027 casi todo el año es manual y el % no tenía efecto (Binifadet julio al 15 % no
+subía). Datos: Binifadet julio 2027 corregido a mano ×1,15 en `pre_ingresos_dia` y `pre_ingresos` (315.155 → 362.429 €).
