@@ -67,3 +67,10 @@ barra superior también cambia la cuenta de resultados que ves.
 
 Al cambiar el % de subida de un mes, los días marcados como manuales también suben o bajan en la misma proporción
 (mantienen su forma); los demás se recalculan desde la base.
+
+### Personal (v4.0)
+Una fila por puesto: departamento, puesto, nombre (opcional), nivel del convenio o bruto manual, jornada (horas/semana),
+fecha de inicio y fin, si cobra horas y el %. El módulo calcula el coste por día, los días, el bruto del año, el
+finiquito (si el contrato acaba dentro del año) y la Seguridad Social. «+ Puesto» crea una fila con las fechas de la
+temporada del centro; ⧉ duplica una fila. En «Resumen mensual» ves el coste por departamento, personas y horas, las
+tres cuentas y el ratio sobre ventas de cada mes comparado con el real del año anterior.

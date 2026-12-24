@@ -94,3 +94,25 @@ cambia la cuenta de resultados (antes solo lo hacía el selector propio del Resu
 antes de recalcular (los no manuales se recalculan desde la base como siempre). Motivo: la carga desde Excel marca
 cada día como manual, así que en 2027 casi todo el año es manual y el % no tenía efecto (Binifadet julio al 15 % no
 subía). Datos: Binifadet julio 2027 corregido a mano ×1,15 en `pre_ingresos_dia` y `pre_ingresos` (315.155 → 362.429 €).
+
+## v4.0 — Personal por puesto, jornada y fechas (24-12-2026)
+Migración `20261223100000_presupuesto_plantilla_fechas.sql` (APLICADA): `pre_plantilla` + `puesto`, `horas_semana`
+(jornada, 40 = completa), `fecha_inicio`, `cobra_horas`. El grid de horas por semana (`pre_plantilla_horas`) deja de
+usarse en la UI (la tabla sigue existiendo, vacía para 2027).
+**Cálculo** (`calcPersonal`, día a día): bruto/día = bruto mensual (convenio del nivel vigente en esa fecha, o
+`bruto_manual`) × 12/365 × horas_semana/40 × (1 + pct_extra/100 si `cobra_horas`). Sin fecha_inicio = 1 de enero; sin
+fecha_fin = 31 de diciembre y sin finiquito. **Finiquito** = finiquito_pct × bruto devengado del contrato, en el mes de
+fecha_fin, solo si fecha_fin está dentro del año y antes del 31-12. **SS** = ss_pct × (salarios + finiquitos).
+`temporadaDe(c)` = primer/último día con venta presupuestada; «+ Puesto» e «Importar desde Personal» la usan como
+fechas por defecto (Bodega y Estructura: todo el año). `dupEmp` duplica un puesto. Resumen mensual: coste por
+departamento con SS, personas y horas por mes, 640/640.1/642, % s/ventas y comparación con el real del año base
+(`pre_real_mes`: 640+642 ÷ 7000) con la diferencia en puntos. `ensureReal()` comparte la carga del real con el Resumen PyG.
+**Convenio**: `pre_convenio` + filas 2027-04-01 desde el Excel «SALARIOS según niveles» (hoja abril 2027–marzo 2028,
+TOTAL BRUTO MENSUAL): 2.924,68 / 2.733,38 / 2.542,77 / 2.363,17 / 2.226,89 / 2.122,53. Las de 2026-04-01 se dejan como
+estaban (nivel 1 = 3.000 de Bonita).
+**Carga inicial 2027** (`scratchpad/personal/load_plantilla.py`): hojas PRESUPUESTO <centro> de NUMEROS BONITA 2026,
+bloque derecho (nombre, categoría, nivel, bruto, horas por mes). Conversión: tramos contiguos de meses con horas →
+una fila por tramo; jornada = horas más habituales del tramo; primer/último mes con menos horas → inicio/fin
+proporcional dentro del mes (20 de 40 = mitad, 10 de 40 = última semana); meses intermedios distintos quedan en
+`notas`; nivel según el bruto cuando coincide con el convenio, si no `bruto_manual`; cobra_horas = temporada y bruto
+< 3.000. 136 filas en los 8 centros. Las 204 filas manuales de 640/642 (real 2026) se borraron: la plantilla manda.
