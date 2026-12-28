@@ -142,3 +142,20 @@ se perdía el foco y el año se quedaba en «0020». Ahora `setFechaEmp` actuali
 Sub-pestaña `per-personas` con dos cuadros (centro actual y todos los centros): `personasDe(c)` recorre la plantilla y,
 por departamento y mes, cuenta los puestos con algún día trabajado (n) y los equivalentes a jornada completa
 (fte = días trabajados / días del mes × jornada/40). `tablaPersonas` pinta «n (fte)», máximo anual y media FTE.
+
+## v5.0 — Personal 2: % sobre ventas, como Compras (28-12-2026)
+Nueva pestaña `sec-personal2` (la pestaña Personal con la plantilla por puestos se mantiene). Fuente del año base: tabla
+`nominas` de Ratios (coste_total = coste empresa con finiquitos y SS), leída en vivo por `ensureNominas()` → `NOM`
+(por centro: coste, finiquitos, SS, personas distintas y reparto por departamento, el depto sin el prefijo del centro).
+- `per2Centro(c)`: por mes, % base = coste/ventas base (si ventas > 1.000 €), % objetivo (pre_personal2.pct; por
+  defecto el del año base o el anual del centro) × ventas previstas; en meses sin ventas previstas, o en centros
+  «por importe fijo» (`personal2_fijo_<CENTRO>` en pre_parametros; por defecto Bodega, Producción y Estructura),
+  importe = pre_personal2.importe o el coste real del año base.
+- `per2Semanas(c)`: semanas lunes–domingo (`semanasAnio`, etiqueta ISO); el importe del mes se reparte entre sus
+  días abiertos de la pauta (días cerrados 0); en meses fijos, entre todos los días del mes.
+- `personalPyG(c)`: lo que va a 640000000/640000001/642000000 y pre_nominas. Con `personal2_pyg=1` sale de
+  Personal 2 repartido con las cuotas de finiquitos/SS/departamentos del año base; si no, de `calcPersonal` (plantilla).
+  Interruptor «Alimentar el PyG con Personal 2», apagado por defecto. Antes de renderGastos/renderResumen/guardar se
+  cargan las nóminas si está activado.
+- Tabla `pre_personal2` (migración 20261228120000, aplicada). Se guarda con dirty 'per2' (borrar + insertar) y se
+  copia al crear versiones.

@@ -87,3 +87,11 @@ otros ingresos se ven pero no se restan.
 
 En Personal hay una tercera pestaña, «Personas por departamento»: cuántos puestos hay cada mes en cada departamento,
 con los equivalentes a jornada completa entre paréntesis, para el centro elegido y para todos los centros juntos.
+
+## Personal 2
+Presupuesta el personal como las compras: para cada centro y mes ves el % que el personal supuso sobre las ventas el
+año pasado (nóminas reales de Ratios) y fijas el % objetivo de este año, que se aplica a los ingresos previstos. En los
+meses sin ventas, y en Bodega, Producción y Estructura (marcados «por importe fijo»), pones un importe. «Reparto
+semanal» distribuye el mes entre los días abiertos de la pauta y «Todos los centros» suma por mes y por semana. La
+columna «Plantilla» compara con lo que suma la pestaña Personal, donde los responsables de centro detallan persona a
+persona. El PyG sigue tomando el personal de la plantilla salvo que marques «Alimentar el PyG con Personal 2» y guardes.
