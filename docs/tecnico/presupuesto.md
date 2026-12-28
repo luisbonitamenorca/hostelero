@@ -159,3 +159,21 @@ Nueva pestaña `sec-personal2` (la pestaña Personal con la plantilla por puesto
   cargan las nóminas si está activado.
 - Tabla `pre_personal2` (migración 20261228120000, aplicada). Se guarda con dirty 'per2' (borrar + insertar) y se
   copia al crear versiones.
+
+## v5.1 — Personal con tres métodos por centro (28-12-2026)
+La pestaña Personal 2 desaparece: todo está en Personal. `metodoDe(c)` lee `personal_metodo_<CENTRO>` en pre_parametros
+(1 puestos, 2 % o importe, 3 cargos por periodo; por defecto 2 en `CENTROS_FIJOS` = Bodega, Producción, Estructura y
+Tienda, que además van «por importe fijo», y 1 en el resto). `personalMetodo(c)` devuelve salarios/finiquitos/SS/depto
+del método elegido y es lo que usan Otros gastos, Resumen PyG, guardar (640000000/640000001/642000000 y pre_nominas)
+y el Excel. Sub-pestañas: Puestos · % o importe · Cargos por periodo · Resumen mensual (comparativa de los tres
+métodos + real, y detalle del elegido) · Reparto semanal · Personas por departamento · Todos los centros.
+- Método 2: `pre_personal2` guarda `pct` o `importe` (el último tocado; el otro se deriva de las ventas previstas).
+- Método 3: tablas `pre_periodos` (desde/hasta por centro), `pre_cargos` (puesto tipo: depto, nivel o brutos manuales,
+  jornada, horas extra) y `pre_cargos_periodo` (cantidad). `calcCargos(c)`: cantidad × bruto/día × días del periodo;
+  finiquito cuando baja la cantidad entre periodos o al acabar el último (fq % del bruto acumulado proporcional a la
+  bajada), en el mes en que acaba el periodo. `periodosDesdePauta()` crea un periodo por mes de apertura.
+  Migración 20261228150000 (aplicada).
+- Cambio de convenio: `cambioConvenio()` = primera vigente_desde del convenio dentro del ejercicio (2027-04-01);
+  `subidaConvenio()` = mediana de la subida de los niveles (3,5 %; sobreescribible con `personal_subida_manual_pct`).
+  Los brutos manuales (plantilla y cargos) tienen dos columnas, hasta y desde el cambio: `bruto_manual_2` o, si está
+  vacío, `bruto_manual × (1+subida)`. Los niveles cambian solos de tabla.

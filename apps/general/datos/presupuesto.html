@@ -190,14 +190,13 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
       <button class="tab" onclick="irResumenIngresos(this)">📈 Resumen ingresos</button>
       <button class="tab" onclick="showTab('compras',this)">🛒 Compras</button>
       <button class="tab" onclick="showTab('personal',this)">👥 Personal</button>
-      <button class="tab" onclick="showTab('personal2',this)">👥 Personal 2</button>
       <button class="tab" onclick="showTab('gastos',this)">📑 Otros gastos</button>
       <button class="tab" onclick="showTab('resumen',this)">📊 Resumen PyG</button>
       <button class="tab" onclick="showTab('ajustes',this)">⚙️ Versiones y ajustes</button>
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v5.0</div>
+      <div class="side-version">Presupuesto · v5.1</div>
     </div>
   </aside>
 
@@ -334,50 +333,80 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
   <!-- ══ PERSONAL ══ -->
   <section class="section" id="sec-personal">
     <div class="toolbar">
-      <div class="seg" id="seg-per">
-        <button class="active" onclick="setSubPer('plantilla',this)">Plantilla</button>
-        <button onclick="setSubPer('resumen',this)">Resumen mensual</button>
-        <button onclick="setSubPer('personas',this)">Personas por departamento</button>
+      <span class="toolbar-label">Método de <b id="per-centro-met"></b>:</span>
+      <div class="seg" id="seg-metodo">
+        <button onclick="setMetodo(1,this)" title="Lista de puestos con nivel, jornada y fechas de inicio y fin">1 · Puestos</button>
+        <button onclick="setMetodo(2,this)" title="% de personal sobre las ventas previstas de cada mes, o importe mensual">2 · % o importe</button>
+        <button onclick="setMetodo(3,this)" title="Cantidad de cargos por periodo (como el Excel)">3 · Cargos por periodo</button>
       </div>
       <div style="flex:1"></div>
-      <button class="btn" onclick="addEmpleado()">+ Puesto</button>
-      <button class="btn" onclick="importarDesdeRRHH()" title="Trae los empleados activos del módulo Personal con centro en este centro, con su jornada y las fechas de la temporada">⬇ Importar desde Personal</button>
+      <span class="sub" id="per-metodo-nota"></span>
+    </div>
+    <div class="toolbar">
+      <div class="seg" id="seg-per">
+        <button class="active" onclick="setSubPer('plantilla',this)">Puestos</button>
+        <button onclick="setSubPer('pct',this)">% o importe</button>
+        <button onclick="setSubPer('cargos',this)">Cargos por periodo</button>
+        <button onclick="setSubPer('resumen',this)">Resumen mensual</button>
+        <button onclick="setSubPer('semana',this)">Reparto semanal</button>
+        <button onclick="setSubPer('personas',this)">Personas por departamento</button>
+        <button onclick="setSubPer('todos',this)">Todos los centros</button>
+      </div>
+      <div style="flex:1"></div>
+      <span id="per-tools-plantilla"><button class="btn" onclick="addEmpleado()">+ Puesto</button> <button class="btn" onclick="importarDesdeRRHH()" title="Trae los empleados activos del módulo Personal con centro en este centro, con su jornada y las fechas de la temporada">⬇ Importar desde Personal</button></span>
+      <span id="per-tools-pct" style="display:none"><label style="font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer" title="Centros cuyo personal no depende de las ventas: todos los meses van por importe, por defecto el coste real del año base"><input type="checkbox" id="chk-per2-fijo" onchange="setPer2Fijo(this.checked)"> <span id="lbl-per2-fijo">Este centro va por importe fijo</span></label></span>
+      <span id="per-tools-cargos" style="display:none"><button class="btn" onclick="addCargo()">+ Cargo</button> <button class="btn" onclick="addPeriodo()">+ Periodo</button> <button class="btn" onclick="periodosDesdePauta()" title="Un periodo por cada mes de apertura, del primer al último día abierto según la pauta">Periodos según pauta</button></span>
     </div>
     <div class="metrics" id="per-metrics"></div>
 
     <div id="per-plantilla">
       <div class="card">
-        <div class="card-title">Plantilla prevista · <span id="per-centro"></span></div>
-        <div class="card-sub" id="per-sub">Una fila por puesto: nivel del convenio (o bruto manual, para jefes), <b>jornada</b> en horas/semana (40 completa, 20 media…) y <b>fechas</b> de inicio y fin. Coste/día = bruto mensual × 12/365 × jornada/40 (+ % horas si cobra horas). Sin fechas = todo el año. Fin dentro del año = <b>finiquito</b> ese mes (% de la versión). La Seguridad Social se calcula sola sobre el bruto.</div>
+        <div class="card-title">Método 1 · Plantilla por puestos · <span id="per-centro"></span></div>
+        <div class="card-sub" id="per-sub"></div>
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-plantilla"></table></div>
       </div>
     </div>
 
-    <div id="per-horas" style="display:none">
+    <div id="per-pct" style="display:none">
       <div class="card">
-        <div class="card-title">Horas por semana · <span id="per-centro2"></span></div>
-        <div class="pauta-tools">
-          <label>Empleado <select class="inp" id="fill-emp"></select></label>
-          <label>Semanas <input class="inp num" style="width:60px" type="number" id="fill-desde" min="1" value="1"> a <input class="inp num" style="width:60px" type="number" id="fill-hasta" min="1"></label>
-          <label>Horas <input class="inp num" style="width:64px" type="number" id="fill-horas" value="40"></label>
-          <button class="btn btn-sm" onclick="rellenarHoras()">Aplicar</button>
-          <button class="btn btn-sm" onclick="rellenarSegunPauta()" title="Pone las horas de jornada a las semanas en las que el centro abre según la pauta, y 0 al resto">Según pauta</button>
-          <span class="note">Cada celda son las horas de esa semana. Las semanas son ISO: la semana pertenece al mes de su jueves.</span>
-        </div>
-        <div class="tbl-wrap"><table class="g" id="tbl-horas"></table></div>
+        <div class="card-title">Método 2 · Personal sobre ventas · <span id="per2-centro"></span></div>
+        <div class="card-sub">Igual que en Compras: el <b>% de personal sobre ventas</b> de cada mes del año base (nóminas reales de Ratios, coste empresa con finiquitos y Seguridad Social) y el objetivo de este año, que puedes fijar como <b>%</b> sobre los ingresos previstos o como <b>importe</b>: al cambiar uno se recalcula el otro y se guarda el que tocaste. En los meses sin ventas previstas, y en los centros «por importe fijo», solo hay importe. Doble clic en una celda vuelve al valor por defecto (el % o el coste del año base). La columna «Puestos» es lo que suma el método 1, para comparar el detalle persona a persona con el objetivo.</div>
+        <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per2-mes"></table></div>
+      </div>
+    </div>
+
+    <div id="per-cargos" style="display:none">
+      <div class="card">
+        <div class="card-title">Método 3 · Cargos por periodo · <span id="per-centro5"></span></div>
+        <div class="card-sub" id="per-cargos-sub"></div>
+        <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-cargos"></table></div>
       </div>
     </div>
 
     <div id="per-resumen" style="display:none">
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-title">Los tres métodos, mes a mes · <span id="per-centro3"></span></div>
+        <div class="card-sub">Coste empresa (bruto + finiquitos + SS) que da cada método y el real del año base. ★ = el método elegido para este centro, que es el que va al PyG.</div>
+        <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per-metodos"></table></div>
+      </div>
       <div class="card">
-        <div class="card-title">Coste de personal por mes · <span id="per-centro3"></span></div>
+        <div class="card-title">Detalle del método elegido · <span id="per-centro6"></span></div>
         <div class="card-sub">Bruto por departamento (lo que alimenta la hoja de nóminas de Ratios, con SS incluida), las cuentas 640000000 salarios, 640000001 finiquitos y 642000000 Seguridad Social que van al PyG, y el <b>ratio mensual sobre ventas</b> comparado con el real del año base.</div>
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per-resumen"></table></div>
       </div>
     </div>
+
+    <div id="per-semana" style="display:none">
+      <div class="card">
+        <div class="card-title">Reparto semanal · <span id="per2-centro2"></span></div>
+        <div class="card-sub">El coste mensual del método elegido se reparte entre sus <b>días abiertos según la pauta</b> (los días cerrados no llevan coste); en los centros por importe fijo, entre todos los días del mes. Semanas de lunes a domingo.</div>
+        <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per2-semana"></table></div>
+      </div>
+    </div>
+
     <div id="per-personas" style="display:none">
       <div class="card" style="margin-bottom:12px">
-        <div class="card-title">Personas por departamento y mes · <span id="per-centro4"></span></div>
+        <div class="card-title">Personas por departamento y mes (método 1) · <span id="per-centro4"></span></div>
         <div class="card-sub">Cuenta cada puesto en los meses en que trabaja algún día. Entre paréntesis, los <b>equivalentes a jornada completa</b> (días trabajados × jornada/40 ÷ días del mes), que descuentan medias jornadas y meses parciales.</div>
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per-personas"></table></div>
       </div>
@@ -387,38 +416,11 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per-personas-todos"></table></div>
       </div>
     </div>
-  </section>
 
-  <!-- ══ OTROS GASTOS ══ -->
-  <section class="section" id="sec-personal2">
-    <div class="toolbar">
-      <div class="seg" id="seg-per2">
-        <button class="active" onclick="setSubPer2('mes',this)">Por meses (% sobre ventas)</button>
-        <button onclick="setSubPer2('semana',this)">Reparto semanal</button>
-        <button onclick="setSubPer2('todos',this)">Todos los centros</button>
-      </div>
-      <div style="flex:1"></div>
-      <label style="font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer;margin-right:14px" title="Centros cuyo personal no depende de las ventas (Bodega, Producción, Estructura): todos los meses van por importe, por defecto el coste real del año base"><input type="checkbox" id="chk-per2-fijo" onchange="setPer2Fijo(this.checked)"> <span id="lbl-per2-fijo">Este centro va por importe fijo</span></label>
-      <label style="font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer" title="Si se marca, las cuentas 640000000, 640000001 y 642000000 del PyG salen de Personal 2 en vez de la plantilla por puestos de Personal. Guardar para que se aplique."><input type="checkbox" id="chk-per2-pyg" onchange="setPer2PyG(this.checked)"> Alimentar el PyG con Personal 2</label>
-    </div>
-    <div class="metrics" id="per2-metrics"></div>
-    <div id="per2-mes">
-      <div class="card">
-        <div class="card-title">Personal sobre ventas · <span id="per2-centro"></span></div>
-        <div class="card-sub">Igual que en Compras: el <b>% de personal sobre ventas</b> de cada mes del año base (nóminas reales de Ratios, coste empresa con finiquitos y Seguridad Social) y el <b>% objetivo</b> que fijamos para este año sobre los ingresos previstos. En los meses sin ventas previstas (Estructura, cierres) se pone un importe. Doble clic en una celda vuelve al valor por defecto. La columna «Plantilla» es lo que suma la pestaña Personal (detalle persona a persona de los responsables de centro) para compararlo con el objetivo.</div>
-        <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per2-mes"></table></div>
-      </div>
-    </div>
-    <div id="per2-semana" style="display:none">
-      <div class="card">
-        <div class="card-title">Reparto semanal · <span id="per2-centro2"></span></div>
-        <div class="card-sub">El presupuesto de cada mes se reparte entre sus <b>días abiertos según la pauta</b> (los días cerrados no llevan coste); en los meses de importe fijo se reparte entre todos los días del mes. Semanas de lunes a domingo.</div>
-        <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per2-semana"></table></div>
-      </div>
-    </div>
-    <div id="per2-todos" style="display:none">
+    <div id="per-todos" style="display:none">
       <div class="card" style="margin-bottom:12px">
         <div class="card-title">Personal por meses · todos los centros</div>
+        <div class="card-sub">Cada centro con su método elegido. Ventas y personal del año base según Ratios.</div>
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per2-todos-mes"></table></div>
       </div>
       <div class="card">
@@ -427,6 +429,8 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
       </div>
     </div>
   </section>
+
+  <!-- ══ OTROS GASTOS ══ -->
   <section class="section" id="sec-gastos">
     <div class="toolbar">
       <select id="sel-add-cta" class="hdr-select" style="max-width:360px"></select>
@@ -646,8 +650,13 @@ let tabActual='ingresos';
 // Acceso directo desde el menú lateral a Ingresos → Resumen (base vs presupuesto)
 function irResumenIngresos(btn){ showTab('ingresos',btn); setSub('resumen',document.querySelector('#seg-ing button:last-child')); }
 function showTab(id,btn){ tabActual=id; document.querySelectorAll('.section').forEach(s=>s.classList.remove('active')); document.getElementById('sec-'+id).classList.add('active'); document.querySelectorAll('.side-nav .tab').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); renderTab(); }
-function renderTab(){ if(!D) return; if(tabActual==='ingresos') renderIngresos(); if(tabActual==='compras') renderCompras(); if(tabActual==='personal') renderPersonal(); if(tabActual==='personal2') renderPersonal2(); if(tabActual==='gastos') renderGastos(); if(tabActual==='resumen') renderResumen(); if(tabActual==='ajustes') renderAjustes(); }
-function setSubPer(s,btn){ subPer=s; document.querySelectorAll('#seg-per button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); ['plantilla','horas','resumen','personas'].forEach(k=>document.getElementById('per-'+k).style.display=(k===s?'':'none')); renderPersonal(); }
+function renderTab(){ if(!D) return; if(tabActual==='ingresos') renderIngresos(); if(tabActual==='compras') renderCompras(); if(tabActual==='personal') renderPersonal(); if(tabActual==='gastos') renderGastos(); if(tabActual==='resumen') renderResumen(); if(tabActual==='ajustes') renderAjustes(); }
+const SUBS_PER=['plantilla','pct','cargos','resumen','semana','personas','todos'];
+function setSubPer(s,btn){ subPer=s; document.querySelectorAll('#seg-per button').forEach((b,i)=>b.classList.toggle('active',SUBS_PER[i]===s)); SUBS_PER.forEach(k=>document.getElementById('per-'+k).style.display=(k===s?'':'none')); ['plantilla','pct','cargos'].forEach(k=>document.getElementById('per-tools-'+k).style.display=(k===s?'':'none')); renderPersonal(); }
+// Método de cálculo del personal de cada centro (1 puestos, 2 % o importe, 3 cargos por periodo)
+const CENTROS_FIJOS=['BODEGA','PRODUCCION','ESTRUCTURA','TIENDA'];
+function metodoDe(c){ const v=D.params[`personal_metodo_${c}`]; return v!=null ? +v : (CENTROS_FIJOS.includes(c)?2:1); }
+function setMetodo(m,btn){ D.params[`personal_metodo_${centro}`]=m; markDirty('params'); recalcCentros.add(centro); const sub={1:'plantilla',2:'pct',3:'cargos'}[m]; setSubPer(sub, document.querySelectorAll('#seg-per button')[SUBS_PER.indexOf(sub)]); }
 function setSub(s,btn){ sub=s; document.querySelectorAll('#seg-ing button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); ['diario','pauta','param','anual','resumen'].forEach(k=>document.getElementById('sub-'+k).style.display=(k===s?'':'none')); renderIngresos(); }
 function cerrarModal(id){ document.getElementById(id).classList.remove('open'); }
 
@@ -685,20 +694,27 @@ async function cambiarVersion(id){
   try{
     loading(true,`Cargando ${V.ejercicio}…`); status('loading','cargando');
     const q = `version_id=eq.${V.id}`;
-    const [pauta, subida, mix, dia, params, compras, plantilla, horas, gastosMan, conv, per2] = await Promise.all([
+    const [pauta, subida, mix, dia, params, compras, plantilla, horas, gastosMan, conv, per2, periodos, cargos, cargosPer] = await Promise.all([
       sbAll(`pre_pauta?${q}&select=centro,fecha,abierto,servicio,hora_apertura,hora_cierre,nota`),
       sbAll(`pre_subida_mes?${q}&select=centro,mes,pct`),
       sbAll(`pre_mix_familia?${q}&select=centro,familia,pct,pct_ref`),
       sbAll(`pre_ingresos_dia?${q}&select=centro,fecha,importe,base_importe,manual`),
       sbAll(`pre_parametros?${q}&select=clave,valor`),
       sbAll(`pre_compras_pct?${q}&select=centro,familia,pct_ext,pct_int,ref_ext,ref_int`),
-      sbAll(`pre_plantilla?${q}&select=id,centro,departamento,nombre,puesto,nivel,bruto_manual,horas_semana,fecha_inicio,fecha_fin,cobra_horas,pct_extra,empleado_id,orden,notas&order=centro,orden,nombre`),
+      sbAll(`pre_plantilla?${q}&select=id,centro,departamento,nombre,puesto,nivel,bruto_manual,bruto_manual_2,horas_semana,fecha_inicio,fecha_fin,cobra_horas,pct_extra,empleado_id,orden,notas&order=centro,orden,nombre`),
       sbAll(`pre_plantilla_horas?select=plantilla_id,semana,horas,pre_plantilla!inner(version_id)&pre_plantilla.version_id=eq.${V.id}`),
       sbAll(`pre_gastos?${q}&select=centro,cuenta,mes,importe,base_importe,origen,manual,nota`),
       sbFetch(`pre_convenio?cuenta_id=eq.${CUENTA_ID}&select=id,vigente_desde,nivel,categorias,bruto_mensual&order=vigente_desde,nivel`),
       sbAll(`pre_personal2?${q}&select=centro,mes,pct,importe`),
+      sbAll(`pre_periodos?${q}&select=id,centro,desde,hasta,orden&order=desde`),
+      sbAll(`pre_cargos?${q}&select=id,centro,departamento,puesto,nivel,bruto_manual,bruto_manual_2,horas_semana,cobra_horas,pct_extra,orden&order=centro,orden`),
+      sbAll(`pre_cargos_periodo?select=cargo_id,periodo_id,cantidad,pre_cargos!inner(version_id)&pre_cargos.version_id=eq.${V.id}`),
     ]);
-    D = { pauta:{}, subida:{}, mix:{}, dia:{}, params:{}, compras:{}, plantilla:[], horas:{}, gastosManual:{}, gastos:{}, coef:{}, per2:{} };
+    D = { pauta:{}, subida:{}, mix:{}, dia:{}, params:{}, compras:{}, plantilla:[], horas:{}, gastosManual:{}, gastos:{}, coef:{}, per2:{}, periodos:{}, cargos:[] };
+    periodos.forEach(p=>{ (D.periodos[p.centro] ||= []).push({...p}); });
+    D.cargos=cargos.map(k=>({...k, nivel:k.nivel==null?null:+k.nivel, bruto_manual:k.bruto_manual==null?null:+k.bruto_manual, bruto_manual_2:k.bruto_manual_2==null?null:+k.bruto_manual_2, horas_semana:+k.horas_semana||40, cobra_horas:k.cobra_horas!==false, pct_extra:+k.pct_extra||0, cant:{}}));
+    cargosPer.forEach(r=>{ const k=D.cargos.find(x=>x.id===r.cargo_id); if(k) k.cant[r.periodo_id]=+r.cantidad; });
+    delPeriodos=new Set(); delCargos=new Set();
     per2.forEach(r=>{ (D.per2[r.centro] ||= {})[+r.mes]={ pct:r.pct==null?null:+r.pct, importe:r.importe==null?null:+r.importe }; });
     NOM=null;
     const coefRows = await sbAll(`pre_coef_cuenta?${q}&select=centro,cuenta,coef`);
@@ -706,7 +722,7 @@ async function cambiarVersion(id){
     gastosMan.forEach(g=>{ if(g.manual || g.origen==='base' || g.origen==='manual') ((D.gastos[g.centro] ||= {})[g.cuenta] ||= {})[g.mes] = { importe:+g.importe, base:g.base_importe==null?null:+g.base_importe, manual:!!g.manual, origen:g.origen, nota:g.nota||null }; });
     BASEG = null; PYGHOJA = null;
     compras.forEach(r=>{ (D.compras[r.centro] ||= {})[r.familia] = { ext:+r.pct_ext, int:+r.pct_int }; });
-    D.plantilla = plantilla.map(p=>({...p, nivel:p.nivel==null?null:+p.nivel, bruto_manual:p.bruto_manual==null?null:+p.bruto_manual, pct_extra:+p.pct_extra, horas_semana:+p.horas_semana||40, cobra_horas:p.cobra_horas!==false}));
+    D.plantilla = plantilla.map(p=>({...p, nivel:p.nivel==null?null:+p.nivel, bruto_manual:p.bruto_manual==null?null:+p.bruto_manual, bruto_manual_2:p.bruto_manual_2==null?null:+p.bruto_manual_2, pct_extra:+p.pct_extra, horas_semana:+p.horas_semana||40, cobra_horas:p.cobra_horas!==false}));
     horas.forEach(h=>{ (D.horas[h.plantilla_id] ||= {})[h.semana] = +h.horas; });
     gastosMan.forEach(g=>{ if(g.manual) D.gastosManual[`${g.centro}|${g.cuenta}|${g.mes}`] = +g.importe; });
     convenio = conv.map(r=>({...r, nivel:+r.nivel, bruto_mensual:+r.bruto_mensual}));
@@ -1084,7 +1100,12 @@ function brutoConvenio(nivel,fecha){
   const ok=rows.filter(r=>r.vigente_desde<=fecha); return (ok.length?ok[ok.length-1]:rows[0]).bruto_mensual;
 }
 function plantillaDe(c){ return D.plantilla.filter(p=>p.centro===c && !delPlantilla.has(p.id)); }
-function brutoEmp(p,fecha){ return p.bruto_manual!=null && p.bruto_manual>0 ? p.bruto_manual : brutoConvenio(p.nivel,fecha); }
+// Cambio de convenio dentro del ejercicio (p. ej. 1 de abril) y subida que aplicamos a los brutos manuales (mediana de la subida de los niveles)
+function cambioConvenio(){ const y=String(V.ejercicio); return [...new Set(convenio.map(r=>r.vigente_desde))].filter(f=>f>`${y}-01-01`&&f<=`${y}-12-31`).sort()[0]||null; }
+function subidaConvenio(){ if(D.params.personal_subida_manual_pct!=null) return +D.params.personal_subida_manual_pct; const f=cambioConvenio(); if(!f) return 0; const y=String(V.ejercicio);
+  const r=NIVELES().map(n=>{ const a=brutoConvenio(n,`${y}-01-01`), b=brutoConvenio(n,f); return a>0&&b>0?b/a:null; }).filter(x=>x!=null).sort((a,b)=>a-b); if(!r.length) return 0; return r2((r[Math.floor(r.length/2)]-1)*100); }
+function brutoManual2(p){ return p.bruto_manual_2!=null&&p.bruto_manual_2>0 ? p.bruto_manual_2 : r2((p.bruto_manual||0)*(1+subidaConvenio()/100)); }
+function brutoEmp(p,fecha){ if(p.bruto_manual!=null && p.bruto_manual>0){ const f=cambioConvenio(); return (f&&fecha>=f) ? brutoManual2(p) : p.bruto_manual; } return brutoConvenio(p.nivel,fecha); }
 // Coste de personal de un centro. Bruto = bruto_mensual × 12/52 × horas/jornada × (1+extra). Finiquito = % × bruto anual del empleado, en el mes de fecha_fin.
 // Rango de días del contrato dentro del ejercicio (null = sin actividad este año)
 function rangoEmp(p){ const y=String(V.ejercicio), a=`${y}-01-01`, z=`${y}-12-31`; let ini=p.fecha_inicio||a, fin=p.fecha_fin||z; if(ini<a) ini=a; if(fin>z) fin=z; return ini<=fin?{ini,fin}:null; }
@@ -1109,27 +1130,40 @@ function calcPersonal(c){
   for(let m=1;m<=12;m++){ out.salarios[m]=r2(out.salarios[m]); out.finiq[m]=r2(out.finiq[m]); out.ss[m]=r2((out.salarios[m]+out.finiq[m])*ssp); out.horas[m]=Math.round(out.horas[m]); }
   return out;
 }
-function renderPersonal(){
-  ['per-centro','per-centro2','per-centro3','per-centro4'].forEach(id=>document.getElementById(id).textContent=centro);
-  const K=calcPersonal(centro), pl=plantillaDe(centro);
-  const ts=K.salarios.reduce((a,b)=>a+b,0), tf=K.finiq.reduce((a,b)=>a+b,0), tss=K.ss.reduce((a,b)=>a+b,0), tv=totalAnio(centro);
+function etqBruto(){ const f=cambioConvenio(); if(!f) return {a:'mensual',b:''}; const m=+f.slice(5,7); return {a:`hasta ${MS[m-2]||'dic'}`, b:`desde ${MS[m-1]}`}; }
+// Coste mensual (salarios, finiquitos, SS) según el método: {salarios,finiq,ss,depto,personas,...}
+function personalMetodo(c,m){ m=m||metodoDe(c); if(m===2) return per2PyG(c); if(m===3) return calcCargos(c); return calcPersonal(c); }
+const totalPer=K=>K.salarios.map((x,i)=>x+K.finiq[i]+K.ss[i]);
+async function renderPersonal(){
+  ['per-centro','per-centro-met','per2-centro','per-centro3','per-centro4','per-centro5','per-centro6','per2-centro2'].forEach(id=>{ const e=document.getElementById(id); if(e) e.textContent=centro; });
+  if(!NOM||NOM.ejercicio!==(V.base_ejercicio||V.ejercicio-1)){ loading(true,'Leyendo nóminas de Ratios…'); try{ await ensureNominas(); } finally{ loading(false); } }
+  const met=metodoDe(centro); document.querySelectorAll('#seg-metodo button').forEach((b,i)=>b.classList.toggle('active',i+1===met));
+  document.getElementById('per-metodo-nota').textContent=`El PyG de ${centro} toma el personal del método ${met}.`;
+  document.getElementById('chk-per2-fijo').checked=per2EsFijo(centro); document.getElementById('lbl-per2-fijo').textContent=`${centro} va por importe fijo`;
+  const K=personalMetodo(centro), pl=plantillaDe(centro), sum=a=>a.slice(1).reduce((x,y)=>x+y,0);
+  const ts=sum(K.salarios), tf=sum(K.finiq), tss=sum(K.ss), tv=totalAnio(centro), N=nomDe(centro), cb=sum(N.coste), d=ts+tf+tss-cb;
+  const otros=[1,2,3].filter(m=>m!==met).map(m=>`M${m}: ${fmt(sum(totalPer(personalMetodo(centro,m))))} €`).join(' · ');
   document.getElementById('per-metrics').innerHTML = `
-    <div class="metric"><div class="m-label">Puestos</div><div class="m-value">${pl.length}</div><div class="m-delta neu">máx. ${Math.max(0,...K.personas.slice(1))} a la vez · ${K.horas.reduce((a,b)=>a+b,0).toLocaleString('es-ES')} h/año</div></div>
-    <div class="metric"><div class="m-label">Salarios (640)</div><div class="m-value">${fmt(ts)} €</div><div class="m-delta neu">bruto con extras</div></div>
-    <div class="metric"><div class="m-label">Finiquitos (640.1)</div><div class="m-value">${fmt(tf)} €</div><div class="m-delta neu">${D.params.finiquito_pct}% del bruto anual</div></div>
-    <div class="metric"><div class="m-label">Seguridad Social (642)</div><div class="m-value">${fmt(tss)} €</div><div class="m-delta neu">${D.params.ss_pct}% sobre bruto</div></div>
-    <div class="metric"><div class="m-label">Coste total</div><div class="m-value">${fmt(ts+tf+tss)} €</div><div class="m-delta ${tv?'neu':'neu'}">${tv?((ts+tf+tss)/tv*100).toFixed(1)+'% de las ventas':'sin ventas'}</div></div>`;
-  if(subPer==='plantilla') renderPlantilla(K,pl);
+    <div class="metric"><div class="m-label">Coste total ${V.ejercicio} · método ${met}</div><div class="m-value">${fmt(ts+tf+tss)} €</div><div class="m-delta neu">${tv?((ts+tf+tss)/tv*100).toFixed(1)+'% de las ventas':'sin ventas'} · ${otros}</div></div>
+    <div class="metric"><div class="m-label">Real ${NOM.ejercicio}</div><div class="m-value">${fmt(cb)} €</div><div class="m-delta neu">${sum(N.coste)&&resumenCentro(centro).vb[0]?(cb/resumenCentro(centro).vb[0]*100).toFixed(1)+'% de las ventas · ':''}nóminas Ratios</div></div>
+    <div class="metric"><div class="m-label">Diferencia</div><div class="m-value ${d<=0?'dv-pos':'dv-neg'}">${d>0?'+':''}${fmt(d)} €</div><div class="m-delta neu">${cb?((d/cb)*100).toFixed(1)+'% vs real':''}</div></div>
+    <div class="metric"><div class="m-label">Salarios (640)</div><div class="m-value">${fmt(ts)} €</div><div class="m-delta neu">finiquitos ${fmt(tf)} €</div></div>
+    <div class="metric"><div class="m-label">Seguridad Social (642)</div><div class="m-value">${fmt(tss)} €</div><div class="m-delta neu">${met===2?'cuota real del año base':D.params.ss_pct+'% sobre bruto'}</div></div>`;
+  if(subPer==='plantilla') renderPlantilla(calcPersonal(centro),pl);
+  if(subPer==='pct') renderPer2Mes();
+  if(subPer==='cargos') renderCargos();
+  if(subPer==='semana') renderPerSemana();
+  if(subPer==='todos') renderPerTodos();
   if(subPer==='personas') renderPerPersonas();
-  if(subPer==='resumen'){ if(REALM&&REALM.ejercicio===(V.base_ejercicio||V.ejercicio-1)) renderPerResumen(K); else ensureReal().then(()=>renderPerResumen(calcPersonal(centro))); }
+  if(subPer==='resumen'){ await ensureReal(); renderPerMetodos(); renderPerResumen(personalMetodo(centro)); }
 }
 const DEPTOS=['RECEPCION','SALA','COCINA','PICA','CAMPO','BODEGA','LOGISTICA','OFICINA'];
 const NIVELES=()=>[...new Set(convenio.map(r=>r.nivel))].sort((a,b)=>a-b);
 function renderPlantilla(K,pl){
   const T=temporadaDe(centro), y=V.ejercicio, dmy=f=>f?f.split('-').reverse().join('/'):'';
-  document.getElementById('per-sub').innerHTML=`Una fila por puesto: nivel del convenio (o bruto manual, para jefes), <b>jornada</b> en horas/semana (40 completa, 20 media…) y <b>fechas</b> de inicio y fin. Coste/día = bruto mensual × 12/365 × jornada/40 (+ % horas si cobra horas). Sin fechas = todo el año. Fin dentro del año = <b>finiquito</b> ese mes (${D.params.finiquito_pct} %). SS: ${D.params.ss_pct} % sobre el bruto.${T?` Temporada prevista del centro: <b>${dmy(T.ini)} – ${dmy(T.fin)}</b>.`:''}`;
+  document.getElementById('per-sub').innerHTML=`Una fila por puesto: nivel del convenio (o bruto manual, para jefes), <b>jornada</b> en horas/semana (40 completa, 20 media…) y <b>fechas</b> de inicio y fin. Coste/día = bruto mensual × 12/365 × jornada/40 (+ % horas si cobra horas). Sin fechas = todo el año. Fin dentro del año = <b>finiquito</b> ese mes (${D.params.finiquito_pct} %). SS: ${D.params.ss_pct} % sobre el bruto.${cambioConvenio()?` Cambio de convenio el <b>${dmy(cambioConvenio())}</b>: los niveles cambian de tabla y los brutos manuales suben un <b>${subidaConvenio()} %</b> salvo que pongas otro importe en la segunda columna.`:''}${T?` Temporada prevista del centro: <b>${dmy(T.ini)} – ${dmy(T.fin)}</b>.`:''}`;
   const ord=pl.slice().sort((a,b)=>(DEPTOS.indexOf(a.departamento)-DEPTOS.indexOf(b.departamento))||((a.orden||0)-(b.orden||0))||a.nombre.localeCompare(b.nombre));
-  let h='<thead><tr><th>Depto</th><th>Puesto</th><th>Nombre</th><th>Nivel</th><th title="Bruto mensual del convenio a jornada completa, al inicio del contrato">Bruto conv.</th><th>Bruto manual</th><th title="Horas/semana contratadas">Jornada</th><th>Inicio</th><th>Fin</th><th title="Si cobra horas extra, se aplica el % sobre el bruto">Horas</th><th>% horas</th><th>Días</th><th>€/día</th><th>Bruto año</th><th>Finiquito</th><th>SS</th><th>Coste</th><th></th></tr></thead><tbody>';
+  let h='<thead><tr><th>Depto</th><th>Puesto</th><th>Nombre</th><th>Nivel</th><th title="Bruto mensual a jornada completa hasta el cambio de convenio (convenio del nivel, o manual)">Bruto '+etqBruto().a+'</th><th title="Bruto mensual desde el cambio de convenio: el nuevo convenio del nivel o, para brutos manuales, el anterior más la misma subida (editable)">Bruto '+etqBruto().b+'</th><th title="Horas/semana contratadas">Jornada</th><th>Inicio</th><th>Fin</th><th title="Si cobra horas extra, se aplica el % sobre el bruto">Horas</th><th>% horas</th><th>Días</th><th>€/día</th><th>Bruto año</th><th>Finiquito</th><th>SS</th><th>Coste</th><th></th></tr></thead><tbody>';
   let lastDep=null; const ssp=(D.params.ss_pct||0)/100;
   ord.forEach(p=>{ const k=K.emp[p.id]||{anual:0,dias:0,fin:0,costeDia:0,rango:null}; const ini=k.rango?k.rango.ini:`${y}-01-01`;
     if(p.departamento!==lastDep){ lastDep=p.departamento; const dk=K.depto[p.departamento]||[]; h+=`<tr class="r-grp"><td colspan="13"><b>${p.departamento}</b> <span class="sub">${pl.filter(x=>x.departamento===p.departamento).length} puestos</span></td><td class="acc">${fmt(dk.reduce((a,b)=>a+b,0))}</td><td colspan="4"></td></tr>`; }
@@ -1138,8 +1172,8 @@ function renderPlantilla(K,pl){
       <td class="edit"><input type="text" style="width:120px;text-align:left" value="${(p.puesto||'').replace(/"/g,'&quot;')}" placeholder="puesto" onchange="setEmp('${p.id}','puesto',this.value)"></td>
       <td class="edit"><input type="text" style="width:110px;text-align:left" value="${(p.nombre||'').replace(/"/g,'&quot;')}" onchange="setEmp('${p.id}','nombre',this.value)"></td>
       <td class="edit"><select class="inp" onchange="setEmp('${p.id}','nivel',this.value)"><option value="">—</option>${NIVELES().map(n=>`<option value="${n}" ${n===p.nivel?'selected':''}>${n}</option>`).join('')}</select></td>
-      <td class="sub">${p.nivel?fmt(brutoConvenio(p.nivel,ini)):''}</td>
-      <td class="edit"><input type="number" step="10" style="width:70px" value="${p.bruto_manual??''}" placeholder="conv." onchange="setEmp('${p.id}','bruto_manual',this.value)"></td>
+      <td class="edit"><input type="number" step="10" style="width:72px" value="${p.bruto_manual??''}" placeholder="${p.nivel?fmt(brutoConvenio(p.nivel,`${y}-01-01`)):'—'}" title="Vacío = convenio del nivel (${p.nivel?fmt(brutoConvenio(p.nivel,`${y}-01-01`)):'sin nivel'})" onchange="setEmp('${p.id}','bruto_manual',this.value)"></td>
+      <td class="edit">${p.bruto_manual>0?`<input type="number" step="10" style="width:72px" class="${p.bruto_manual_2>0?'manual':''}" value="${p.bruto_manual_2??''}" placeholder="${fmt(brutoManual2(p))}" title="Vacío = ${fmt(p.bruto_manual)} + ${subidaConvenio()} % (subida del convenio)" onchange="setEmp('${p.id}','bruto_manual_2',this.value)">`:`<span class="sub">${p.nivel&&cambioConvenio()?fmt(brutoConvenio(p.nivel,cambioConvenio())):''}</span>`}</td>
       <td class="edit"><input type="number" step="1" min="1" max="60" style="width:46px" value="${p.horas_semana??40}" onchange="setEmp('${p.id}','horas_semana',this.value)"></td>
       <td class="edit"><input type="date" class="inp" style="height:26px;width:125px" value="${p.fecha_inicio||''}" title="Vacío = 1 de enero" onchange="setFechaEmp('${p.id}','fecha_inicio',this)" onblur="setFechaEmp('${p.id}','fecha_inicio',this,true)"></td>
       <td class="edit"><input type="date" class="inp" style="height:26px;width:125px" value="${p.fecha_fin||''}" title="Vacío = todo el año, sin finiquito" onchange="setFechaEmp('${p.id}','fecha_fin',this)" onblur="setFechaEmp('${p.id}','fecha_fin',this,true)"></td>
@@ -1157,12 +1191,12 @@ function setFechaEmp(id,k,el,blur){ const p=D.plantilla.find(x=>x.id===id); if(!
   if(blur){ if(!v && p[k]) { p[k]=null; p._dirty=true; markDirty('plantilla'); recalcCentros.add(centro); } el.value=p[k]||''; renderPersonal(); return; }
   if(!completa || v===p[k]) return; p[k]=v; p._dirty=true; markDirty('plantilla'); recalcCentros.add(centro); }
 function setEmp(id,k,v){ const p=D.plantilla.find(x=>x.id===id); if(!p) return;
-  if(k==='nivel') p.nivel=v===''?null:+v; else if(k==='bruto_manual') p.bruto_manual=v===''?null:+v; else if(k==='pct_extra') p.pct_extra=+v||0; else if(k==='horas_semana') p.horas_semana=Math.max(1,+v||40);
+  if(k==='nivel') p.nivel=v===''?null:+v; else if(k==='bruto_manual') p.bruto_manual=v===''?null:+v; else if(k==='bruto_manual_2') p.bruto_manual_2=v===''?null:+v; else if(k==='pct_extra') p.pct_extra=+v||0; else if(k==='horas_semana') p.horas_semana=Math.max(1,+v||40);
   else if(k==='fecha_fin'||k==='fecha_inicio') p[k]=v||null; else if(k==='cobra_horas') p.cobra_horas=!!v; else p[k]=v;
   p._dirty=true; markDirty('plantilla'); recalcCentros.add(centro); renderPersonal(); }
 function addEmpleado(){ const id=crypto.randomUUID(), T=temporadaDe(centro), todo=['BODEGA','ESTRUCTURA'].includes(centro)||!T;
   D.plantilla.push({id,version_id:V.id,centro,departamento:centro==='BODEGA'?'BODEGA':centro==='ESTRUCTURA'?'OFICINA':centro==='PRODUCCION'?'COCINA':'SALA',nombre:'Nuevo',puesto:'',nivel:4,bruto_manual:null,horas_semana:D.params.horas_semana||40,fecha_inicio:todo?null:T.ini,fecha_fin:todo?null:T.fin,cobra_horas:!todo,pct_extra:10,empleado_id:null,orden:plantillaDe(centro).length+1,notas:null,_dirty:true,_nuevo:true});
-  markDirty('plantilla'); recalcCentros.add(centro); subPer='plantilla'; document.querySelectorAll('#seg-per button').forEach((b,i)=>b.classList.toggle('active',i===0)); ['plantilla','horas','resumen','personas'].forEach(k=>document.getElementById('per-'+k).style.display=(k==='plantilla'?'':'none')); renderPersonal(); }
+  markDirty('plantilla'); recalcCentros.add(centro); setSubPer('plantilla', document.querySelector('#seg-per button')); }
 function dupEmp(id){ const p=D.plantilla.find(x=>x.id===id); if(!p) return; const n={...p,id:crypto.randomUUID(),nombre:p.puesto||p.nombre,empleado_id:null,orden:(p.orden||0)+1,_dirty:true,_nuevo:true}; delete n._horasDirty; D.plantilla.splice(D.plantilla.indexOf(p)+1,0,n); markDirty('plantilla'); recalcCentros.add(centro); renderPersonal(); }
 function delEmp(id){ const p=D.plantilla.find(x=>x.id===id); if(!p) return; if(!confirm(`¿Quitar a ${p.nombre} de la plantilla prevista?`)) return; if(p._nuevo) D.plantilla=D.plantilla.filter(x=>x.id!==id); else delPlantilla.add(id); markDirty('plantilla'); recalcCentros.add(centro); renderPersonal(); }
 function renderHoras(K,pl){
@@ -1202,31 +1236,33 @@ async function ensureNominas(){
 }
 function nomDe(c){ return (NOM&&NOM.data[c])||NOM_VACIO(); }
 // Presupuesto Personal 2 de un centro: por mes, % base, % objetivo, importe (y si es fijo)
-function per2EsFijo(c){ const v=D.params[`personal2_fijo_${c}`]; return v!=null ? +v===1 : SIN_COMPRAS_PCT.includes(c); }
-function setPer2Fijo(on){ D.params[`personal2_fijo_${centro}`]=on?1:0; markDirty('params'); recalcCentros.add(centro); renderPersonal2(); }
+function per2EsFijo(c){ const v=D.params[`personal2_fijo_${c}`]; return v!=null ? +v===1 : CENTROS_FIJOS.includes(c); }
+function setPer2Fijo(on){ D.params[`personal2_fijo_${centro}`]=on?1:0; markDirty('params'); recalcCentros.add(centro); renderPersonal(); }
+// Método 2 de un centro: por mes, % base, % objetivo e importe (fijo = importe sin %; manual = lo tocó el usuario: 'pct' o 'importe')
 function per2Centro(c){
   const N=nomDe(c), R=resumenCentro(c), P=(D.per2&&D.per2[c])||{}, suma=a=>a.slice(1).reduce((x,y)=>x+y,0), fijoC=per2EsFijo(c);
-  const out={vb:R.vb, vp:R.vp, db:R.db, dp:R.dp, cb:N.coste, personas:N.personas, pctb:Array(13).fill(null), pct:Array(13).fill(null), imp:Array(13).fill(0), fijo:Array(13).fill(false), manual:Array(13).fill(false)};
+  const out={vb:R.vb, vp:R.vp, db:R.db, dp:R.dp, cb:N.coste, personas:N.personas, pctb:Array(13).fill(null), pct:Array(13).fill(null), imp:Array(13).fill(0), fijo:Array(13).fill(false), manual:Array(13).fill(null)};
   const cbT=suma(N.coste), vbT=suma(R.vb), pctAnual=vbT>0?cbT/vbT*100:0;
   for(let m=1;m<=12;m++){ const p=P[m]||{}; out.pctb[m]= R.vb[m]>1000 ? N.coste[m]/R.vb[m]*100 : null;
-    if(R.vp[m]>0 && !fijoC){ const pct = p.pct!=null ? p.pct : (out.pctb[m]!=null ? out.pctb[m] : pctAnual); out.pct[m]=pct; out.imp[m]=r2(R.vp[m]*pct/100); out.manual[m]=p.pct!=null; }
-    else { out.fijo[m]=true; out.imp[m]= p.importe!=null ? p.importe : r2(N.coste[m]); out.manual[m]=p.importe!=null; } }
+    if(R.vp[m]>0 && !fijoC){
+      if(p.importe!=null){ out.imp[m]=p.importe; out.pct[m]=p.importe/R.vp[m]*100; out.manual[m]='importe'; }
+      else { const pct = p.pct!=null ? p.pct : (out.pctb[m]!=null ? out.pctb[m] : pctAnual); out.pct[m]=pct; out.imp[m]=r2(R.vp[m]*pct/100); out.manual[m]=p.pct!=null?'pct':null; } }
+    else { out.fijo[m]=true; out.imp[m]= p.importe!=null ? p.importe : r2(N.coste[m]); out.manual[m]=p.importe!=null?'importe':null; } }
   out.tot={vb:vbT, vp:suma(R.vp), cb:cbT, imp:suma(out.imp), pctb:pctAnual, pct: suma(R.vp)>0 ? suma(out.imp)/suma(R.vp)*100 : null};
   return out;
 }
 function isoSemana(f){ const d=new Date(f+'T00:00:00Z'); const dw=d.getUTCDay()||7; d.setUTCDate(d.getUTCDate()+4-dw); const y0=new Date(Date.UTC(d.getUTCFullYear(),0,1)); return {n:Math.ceil(((d-y0)/86400000+1)/7), y:d.getUTCFullYear()}; }
 function semanasAnio(y){ let l=`${y}-01-01`; const dw=new Date(l+'T00:00:00Z').getUTCDay()||7; l=sumaDia(l,-(dw-1)); const out=[]; while(l<=`${y}-12-31`){ const w=isoSemana(sumaDia(l,3)); out.push({lunes:l, domingo:sumaDia(l,6), n:w.n, etiqueta:`S${String(w.n).padStart(2,'0')}${w.y!==y?' ('+w.y+')':''}`}); l=sumaDia(l,7); } return out; }
-// Reparto semanal: el importe del mes entre sus días abiertos (pauta); meses fijos entre todos los días
-function per2Semanas(c){
-  const K=per2Centro(c), rows=D.dia[c]||{}, Pa=D.pauta[c]||{}, hayPauta=Object.keys(Pa).length>0, y=V.ejercicio, Y=String(y);
+// Reparto semanal del coste mensual del método elegido: entre los días abiertos (pauta); centros fijos, entre todos los días del mes
+function perSemanas(c){
+  const imp=totalPer(personalMetodo(c)), fijoC=per2EsFijo(c)||metodoDe(c)===2&&per2EsFijo(c), rows=D.dia[c]||{}, Pa=D.pauta[c]||{}, hayPauta=Object.keys(Pa).length>0, y=V.ejercicio, Y=String(y);
   const abierto=f=> hayPauta ? !!Pa[f]?.abierto : (rows[f]?.importe||0)>0;
   const diasAb=Array(13).fill(0); fechasAnio(y).forEach(f=>{ if(abierto(f)) diasAb[+f.slice(5,7)]++; });
-  const costeDia=f=>{ const m=+f.slice(5,7); if(K.fijo[m]||!diasAb[m]) return K.imp[m]/new Date(y,m,0).getDate(); return abierto(f) ? K.imp[m]/diasAb[m] : 0; };
+  const costeDia=f=>{ const m=+f.slice(5,7); if(fijoC||!diasAb[m]) return imp[m]/new Date(y,m,0).getDate(); return abierto(f) ? imp[m]/diasAb[m] : 0; };
   return semanasAnio(y).map(s=>{ let coste=0, ventas=0, dias=0; for(let i=0;i<7;i++){ const f=sumaDia(s.lunes,i); if(f.slice(0,4)!==Y) continue; coste+=costeDia(f); ventas+=(rows[f]?.importe||0); if(abierto(f)) dias++; } return {...s, dias, coste:r2(coste), ventas:r2(ventas)}; });
 }
-// Lo que va al PyG (640/640.1/642 y pre_nominas): plantilla por puestos, o Personal 2 si está activado
-function personalPyG(c){
-  if(+(D.params.personal2_pyg||0)!==1 || !NOM) return calcPersonal(c);
+// Método 2 expresado como salarios/finiquitos/SS (cuotas reales del año base) y por departamento, para el PyG y pre_nominas
+function per2PyG(c){
   const K=per2Centro(c), N=nomDe(c), suma=a=>a.slice(1).reduce((x,y)=>x+y,0), tot=suma(N.coste), ssp=(D.params.ss_pct||0)/100;
   const shF= tot>0 ? suma(N.fin)/tot : 0, shS= tot>0 ? suma(N.ss)/tot : ssp/(1+ssp), shSal=Math.max(0,1-shF-shS);
   const out={ emp:{}, depto:{}, salarios:Array(13).fill(0), finiq:Array(13).fill(0), ss:Array(13).fill(0), horas:Array(13).fill(0), personas:N.personas.slice() };
@@ -1236,55 +1272,120 @@ function personalPyG(c){
     if(depTot>0) deps.forEach(d=>{ (out.depto[d] ||= Array(13).fill(0))[m]=r2(bruto*suma(N.depto[d])/depTot); }); else (out.depto['PERSONAL'] ||= Array(13).fill(0))[m]=bruto; }
   return out;
 }
-function setPer2PyG(on){ D.params.personal2_pyg=on?1:0; markDirty('params'); CENTROS.forEach(c=>recalcCentros.add(c)); renderPersonal2(); }
-function setSubPer2(s,btn){ subPer2=s; document.querySelectorAll('#seg-per2 button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); ['mes','semana','todos'].forEach(k=>document.getElementById('per2-'+k).style.display=(k===s?'':'none')); renderPersonal2(); }
-function setPer2(c,m,k,v){ const r=((D.per2[c] ||= {})[m] ||= {pct:null,importe:null}); r[k]= (v===''||v==null) ? null : r2(parseNum(v)); markDirty('per2'); recalcCentros.add(c); renderPersonal2(); }
+function personalPyG(c){ return personalMetodo(c); }
+function setPer2(c,m,k,v){ const r=((D.per2[c] ||= {})[m] ||= {pct:null,importe:null}); const n=(v===''||v==null)?null:r2(parseNum(v)); r[k]=n; if(n!=null) r[k==='pct'?'importe':'pct']=null; markDirty('per2'); recalcCentros.add(c); renderPersonal(); }
 const pctTxt=(p,dec=1)=>p==null?'—':p.toLocaleString('es-ES',{minimumFractionDigits:dec,maximumFractionDigits:dec})+'%';
-async function renderPersonal2(){
-  ['per2-centro','per2-centro2'].forEach(id=>document.getElementById(id).textContent=centro);
-  document.getElementById('chk-per2-pyg').checked=+(D.params.personal2_pyg||0)===1;
-  document.getElementById('chk-per2-fijo').checked=per2EsFijo(centro); document.getElementById('lbl-per2-fijo').textContent=`${centro} va por importe fijo`;
-  if(!NOM||NOM.ejercicio!==(V.base_ejercicio||V.ejercicio-1)){ loading(true,'Leyendo nóminas de Ratios…'); try{ await ensureNominas(); } finally{ loading(false); } }
-  const y=V.ejercicio, yb=NOM.ejercicio, K=per2Centro(centro), PL=calcPersonal(centro), plT=PL.salarios.map((x,i)=>x+PL.finiq[i]+PL.ss[i]), sum=a=>a.slice(1).reduce((x,y)=>x+y,0);
-  const d=K.tot.imp-K.tot.cb, dif=(a,b)=>`<span class="${a-b<=0?'dv-pos':'dv-neg'}">${a-b>0?'+':''}${fmt(a-b)}</span>`;
-  document.getElementById('per2-metrics').innerHTML=`
-    <div class="metric"><div class="m-label">Personal ${y}</div><div class="m-value">${fmt(K.tot.imp)} €</div><div class="m-delta neu">${pctTxt(K.tot.pct)} de las ventas previstas</div></div>
-    <div class="metric"><div class="m-label">Real ${yb}</div><div class="m-value">${fmt(K.tot.cb)} €</div><div class="m-delta neu">${pctTxt(K.tot.pctb)} de las ventas · nóminas Ratios</div></div>
-    <div class="metric"><div class="m-label">Diferencia</div><div class="m-value ${d<=0?'dv-pos':'dv-neg'}">${d>0?'+':''}${fmt(d)} €</div><div class="m-delta neu">${K.tot.cb?((d/K.tot.cb)*100).toFixed(1)+'% vs real':''}</div></div>
-    <div class="metric"><div class="m-label">Plantilla (Personal)</div><div class="m-value">${fmt(sum(plT))} €</div><div class="m-delta ${sum(plT)-K.tot.imp<=0?'pos':'neg'}">${sum(plT)-K.tot.imp>0?'+':''}${fmt(sum(plT)-K.tot.imp)} € vs objetivo</div></div>
-    <div class="metric"><div class="m-label">Alimenta el PyG</div><div class="m-value" style="font-size:16px">${+(D.params.personal2_pyg||0)===1?'Personal 2':'Plantilla (Personal)'}</div><div class="m-delta neu">cuentas 640 y 642</div></div>`;
-  if(subPer2==='mes'){
-    let h=`<thead><tr><th>Mes</th><th>Ventas ${yb}</th><th>Personal ${yb}</th><th>% ${yb}</th><th>Personas ${yb}</th><th>Ventas ${y}</th><th>% objetivo ${y}</th><th>Personal ${y}</th><th>Dif. €</th><th>Plantilla</th><th>Dif. plantilla</th></tr></thead><tbody>`;
-    for(let m=1;m<=12;m++){ if(!K.vb[m]&&!K.cb[m]&&!K.vp[m]&&!K.imp[m]) continue;
-      const celObj = K.fijo[m]
-        ? `<td class="sub">fijo</td><td class="edit"><input type="text" inputmode="decimal" class="${K.manual[m]?'manual':''}" style="width:84px" value="${K.imp[m]?fmt2(K.imp[m]):''}" title="Importe del mes (sin ventas previstas). Doble clic: volver al coste real ${yb}" onchange="setPer2('${centro}',${m},'importe',this.value)" ondblclick="setPer2('${centro}',${m},'importe','')" onfocus="this.select()"></td>`
-        : `<td class="edit"><input type="text" inputmode="decimal" class="${K.manual[m]?'manual':''}" style="width:64px" value="${K.pct[m]!=null?K.pct[m].toLocaleString('es-ES',{maximumFractionDigits:2}):''}" title="% objetivo sobre ventas ${y}. Doble clic: volver al % de ${yb}" onchange="setPer2('${centro}',${m},'pct',this.value)" ondblclick="setPer2('${centro}',${m},'pct','')" onfocus="this.select()"></td><td class="acc">${fmt(K.imp[m])}</td>`;
-      h+=`<tr><td>${MESES[m-1]}</td><td class="sub">${K.vb[m]?fmt(K.vb[m]):''}</td><td class="sub">${K.cb[m]?fmt(K.cb[m]):''}</td><td class="sub">${pctTxt(K.pctb[m])}</td><td class="sub">${K.personas[m]||''}</td><td>${K.vp[m]?fmt(K.vp[m]):''}</td>${celObj}<td>${(K.imp[m]||K.cb[m])?dif(K.imp[m],K.cb[m]):''}</td><td class="sub">${plT[m]?fmt(plT[m]):''}</td><td>${plT[m]||K.imp[m]?dif(plT[m],K.imp[m]):''}</td></tr>`; }
-    h+=`</tbody><tfoot><tr class="r-total"><td>TOTAL</td><td>${fmt(K.tot.vb)}</td><td>${fmt(K.tot.cb)}</td><td>${pctTxt(K.tot.pctb)}</td><td>${Math.max(0,...K.personas.slice(1))||''} máx.</td><td>${fmt(K.tot.vp)}</td><td>${pctTxt(K.tot.pct)}</td><td>${fmt(K.tot.imp)}</td><td>${dif(K.tot.imp,K.tot.cb)}</td><td>${fmt(sum(plT))}</td><td>${dif(sum(plT),K.tot.imp)}</td></tr></tfoot>`;
-    document.getElementById('tbl-per2-mes').innerHTML=h;
-  }
-  if(subPer2==='semana'){
-    const S=per2Semanas(centro); let h=`<thead><tr><th>Semana</th><th>Del</th><th>Al</th><th>Días abiertos</th><th>Ventas previstas</th><th>Personal</th><th>%</th></tr></thead><tbody>`;
-    S.forEach(s=>{ if(!s.coste&&!s.ventas) return; h+=`<tr><td><b>${s.etiqueta}</b></td><td class="sub">${s.lunes.slice(8)}/${s.lunes.slice(5,7)}</td><td class="sub">${s.domingo.slice(8)}/${s.domingo.slice(5,7)}</td><td>${s.dias||''}</td><td class="sub">${s.ventas?fmt(s.ventas):''}</td><td class="acc">${fmt(s.coste)}</td><td class="sub">${s.ventas?pctTxt(s.coste/s.ventas*100):''}</td></tr>`; });
-    const tc=S.reduce((a,s)=>a+s.coste,0), tv=S.reduce((a,s)=>a+s.ventas,0), td=S.reduce((a,s)=>a+s.dias,0);
-    h+=`</tbody><tfoot><tr class="r-total"><td colspan="3">TOTAL</td><td>${td}</td><td>${fmt(tv)}</td><td>${fmt(tc)}</td><td>${tv?pctTxt(tc/tv*100):''}</td></tr></tfoot>`;
-    document.getElementById('tbl-per2-semana').innerHTML=h;
-  }
-  if(subPer2==='todos'){
-    const cs=CENTROS.filter(c=>{ const k=per2Centro(c); return k.tot.imp||k.tot.cb; }), KS={}; cs.forEach(c=>KS[c]=per2Centro(c));
-    let h=`<thead><tr><th>Mes</th><th>Ventas ${yb}</th><th>Personal ${yb}</th><th>% ${yb}</th><th>Ventas ${y}</th><th>Personal ${y}</th><th>% ${y}</th><th>Dif. €</th></tr></thead><tbody>`;
-    const T={vb:0,cb:0,vp:0,imp:0};
-    for(let m=1;m<=12;m++){ let vb=0,cb=0,vp=0,imp=0; cs.forEach(c=>{ vb+=KS[c].vb[m]; cb+=KS[c].cb[m]; vp+=KS[c].vp[m]; imp+=KS[c].imp[m]; }); T.vb+=vb; T.cb+=cb; T.vp+=vp; T.imp+=imp; if(!vb&&!cb&&!vp&&!imp) continue;
-      h+=`<tr><td>${MESES[m-1]}</td><td class="sub">${fmt(vb)}</td><td class="sub">${fmt(cb)}</td><td class="sub">${vb?pctTxt(cb/vb*100):'—'}</td><td>${fmt(vp)}</td><td class="acc">${fmt(imp)}</td><td>${vp?pctTxt(imp/vp*100):'—'}</td><td>${dif(imp,cb)}</td></tr>`; }
-    h+=`</tbody><tfoot><tr class="r-total"><td>TOTAL</td><td>${fmt(T.vb)}</td><td>${fmt(T.cb)}</td><td>${T.vb?pctTxt(T.cb/T.vb*100):'—'}</td><td>${fmt(T.vp)}</td><td>${fmt(T.imp)}</td><td>${T.vp?pctTxt(T.imp/T.vp*100):'—'}</td><td>${dif(T.imp,T.cb)}</td></tr></tfoot>`;
-    document.getElementById('tbl-per2-todos-mes').innerHTML=h;
-    const SS={}; cs.forEach(c=>SS[c]=per2Semanas(c)); const sem=semanasAnio(y);
-    let w=`<thead><tr><th>Semana</th><th>Del</th>${cs.map(c=>`<th>${c}</th>`).join('')}<th>Total</th><th>Ventas</th><th>%</th></tr></thead><tbody>`; const tot={}; let TT=0,TV=0;
-    sem.forEach((s,i)=>{ let t=0,v=0; const cells=cs.map(c=>{ const r=SS[c][i]; t+=r.coste; v+=r.ventas; tot[c]=(tot[c]||0)+r.coste; return `<td class="sub">${r.coste?fmt(r.coste):''}</td>`; }).join(''); TT+=t; TV+=v; if(!t&&!v) return;
-      w+=`<tr><td><b>${s.etiqueta}</b></td><td class="sub">${s.lunes.slice(8)}/${s.lunes.slice(5,7)}</td>${cells}<td class="acc">${fmt(t)}</td><td class="sub">${v?fmt(v):''}</td><td class="sub">${v?pctTxt(t/v*100):''}</td></tr>`; });
-    w+=`</tbody><tfoot><tr class="r-total"><td colspan="2">TOTAL</td>${cs.map(c=>`<td>${fmt(tot[c]||0)}</td>`).join('')}<td>${fmt(TT)}</td><td>${fmt(TV)}</td><td>${TV?pctTxt(TT/TV*100):''}</td></tr></tfoot>`;
-    document.getElementById('tbl-per2-todos').innerHTML=w;
-  }
+const difTxt=(a,b)=>`<span class="${a-b<=0?'dv-pos':'dv-neg'}">${a-b>0?'+':''}${fmt(a-b)}</span>`;
+function renderPer2Mes(){
+  const y=V.ejercicio, yb=NOM.ejercicio, K=per2Centro(centro), PL=totalPer(calcPersonal(centro)), sum=a=>a.slice(1).reduce((x,y)=>x+y,0), c=centro;
+  let h=`<thead><tr><th>Mes</th><th>Ventas ${yb}</th><th>Personal ${yb}</th><th>% ${yb}</th><th>Personas ${yb}</th><th>Ventas ${y}</th><th>% objetivo ${y}</th><th>Importe ${y}</th><th>Dif. €</th><th>Puestos (M1)</th><th>Dif. M1</th></tr></thead><tbody>`;
+  for(let m=1;m<=12;m++){ if(!K.vb[m]&&!K.cb[m]&&!K.vp[m]&&!K.imp[m]) continue;
+    const inpImp=`<input type="text" inputmode="decimal" class="${K.manual[m]==='importe'?'manual':''}" style="width:84px" value="${K.imp[m]?fmt2(K.imp[m]):''}" title="${K.fijo[m]?`Importe del mes. Doble clic: volver al coste real ${yb}`:`Importe del mes; al cambiarlo se recalcula el %. Doble clic: volver al % de ${yb}`}" onchange="setPer2('${c}',${m},'importe',this.value)" ondblclick="setPer2('${c}',${m},'importe','')" onfocus="this.select()">`;
+    const inpPct=K.fijo[m]?`<span class="sub">fijo</span>`:`<input type="text" inputmode="decimal" class="${K.manual[m]==='pct'?'manual':''}" style="width:64px" value="${K.pct[m]!=null?K.pct[m].toLocaleString('es-ES',{maximumFractionDigits:2}):''}" title="% objetivo sobre ventas ${y}; al cambiarlo se recalcula el importe. Doble clic: volver al % de ${yb}" onchange="setPer2('${c}',${m},'pct',this.value)" ondblclick="setPer2('${c}',${m},'pct','')" onfocus="this.select()">`;
+    h+=`<tr><td>${MESES[m-1]}</td><td class="sub">${K.vb[m]?fmt(K.vb[m]):''}</td><td class="sub">${K.cb[m]?fmt(K.cb[m]):''}</td><td class="sub">${pctTxt(K.pctb[m])}</td><td class="sub">${K.personas[m]||''}</td><td>${K.vp[m]?fmt(K.vp[m]):''}</td><td class="edit">${inpPct}</td><td class="edit">${inpImp}</td><td>${(K.imp[m]||K.cb[m])?difTxt(K.imp[m],K.cb[m]):''}</td><td class="sub">${PL[m]?fmt(PL[m]):''}</td><td>${PL[m]||K.imp[m]?difTxt(PL[m],K.imp[m]):''}</td></tr>`; }
+  h+=`</tbody><tfoot><tr class="r-total"><td>TOTAL</td><td>${fmt(K.tot.vb)}</td><td>${fmt(K.tot.cb)}</td><td>${pctTxt(K.tot.pctb)}</td><td>${Math.max(0,...K.personas.slice(1))||''} máx.</td><td>${fmt(K.tot.vp)}</td><td>${pctTxt(K.tot.pct)}</td><td>${fmt(K.tot.imp)}</td><td>${difTxt(K.tot.imp,K.tot.cb)}</td><td>${fmt(sum(PL))}</td><td>${difTxt(sum(PL),K.tot.imp)}</td></tr></tfoot>`;
+  document.getElementById('tbl-per2-mes').innerHTML=h;
+}
+function renderPerSemana(){
+  const S=perSemanas(centro); let h=`<thead><tr><th>Semana</th><th>Del</th><th>Al</th><th>Días abiertos</th><th>Ventas previstas</th><th>Personal</th><th>%</th></tr></thead><tbody>`;
+  S.forEach(s=>{ if(!s.coste&&!s.ventas) return; h+=`<tr><td><b>${s.etiqueta}</b></td><td class="sub">${s.lunes.slice(8)}/${s.lunes.slice(5,7)}</td><td class="sub">${s.domingo.slice(8)}/${s.domingo.slice(5,7)}</td><td>${s.dias||''}</td><td class="sub">${s.ventas?fmt(s.ventas):''}</td><td class="acc">${fmt(s.coste)}</td><td class="sub">${s.ventas?pctTxt(s.coste/s.ventas*100):''}</td></tr>`; });
+  const tc=S.reduce((a,s)=>a+s.coste,0), tv=S.reduce((a,s)=>a+s.ventas,0), td=S.reduce((a,s)=>a+s.dias,0);
+  h+=`</tbody><tfoot><tr class="r-total"><td colspan="3">TOTAL</td><td>${td}</td><td>${fmt(tv)}</td><td>${fmt(tc)}</td><td>${tv?pctTxt(tc/tv*100):''}</td></tr></tfoot>`;
+  document.getElementById('tbl-per2-semana').innerHTML=h;
+}
+function renderPerTodos(){
+  const y=V.ejercicio, yb=NOM.ejercicio, sum=a=>a.slice(1).reduce((x,y)=>x+y,0);
+  const cs=CENTROS.filter(c=>sum(totalPer(personalMetodo(c)))||sum(nomDe(c).coste)), KS={}; cs.forEach(c=>KS[c]={imp:totalPer(personalMetodo(c)), R:resumenCentro(c), N:nomDe(c), met:metodoDe(c)});
+  let h=`<thead><tr><th>Mes</th><th>Ventas ${yb}</th><th>Personal ${yb}</th><th>% ${yb}</th><th>Ventas ${y}</th><th>Personal ${y}</th><th>% ${y}</th><th>Dif. €</th></tr></thead><tbody>`;
+  const T={vb:0,cb:0,vp:0,imp:0};
+  for(let m=1;m<=12;m++){ let vb=0,cb=0,vp=0,imp=0; cs.forEach(c=>{ vb+=KS[c].R.vb[m]; cb+=KS[c].N.coste[m]; vp+=KS[c].R.vp[m]; imp+=KS[c].imp[m]; }); T.vb+=vb; T.cb+=cb; T.vp+=vp; T.imp+=imp; if(!vb&&!cb&&!vp&&!imp) continue;
+    h+=`<tr><td>${MESES[m-1]}</td><td class="sub">${fmt(vb)}</td><td class="sub">${fmt(cb)}</td><td class="sub">${vb?pctTxt(cb/vb*100):'—'}</td><td>${fmt(vp)}</td><td class="acc">${fmt(imp)}</td><td>${vp?pctTxt(imp/vp*100):'—'}</td><td>${difTxt(imp,cb)}</td></tr>`; }
+  h+=`</tbody><tfoot><tr class="r-total"><td>TOTAL</td><td>${fmt(T.vb)}</td><td>${fmt(T.cb)}</td><td>${T.vb?pctTxt(T.cb/T.vb*100):'—'}</td><td>${fmt(T.vp)}</td><td>${fmt(T.imp)}</td><td>${T.vp?pctTxt(T.imp/T.vp*100):'—'}</td><td>${difTxt(T.imp,T.cb)}</td></tr>`;
+  h+=`<tr><td class="sub">Método por centro</td><td colspan="7" class="sub">${cs.map(c=>`${c}: M${KS[c].met}`).join(' · ')}</td></tr></tfoot>`;
+  document.getElementById('tbl-per2-todos-mes').innerHTML=h;
+  const SS={}; cs.forEach(c=>SS[c]=perSemanas(c)); const sem=semanasAnio(y);
+  let w=`<thead><tr><th>Semana</th><th>Del</th>${cs.map(c=>`<th>${c}</th>`).join('')}<th>Total</th><th>Ventas</th><th>%</th></tr></thead><tbody>`; const tot={}; let TT=0,TV=0;
+  sem.forEach((s,i)=>{ let t=0,v=0; const cells=cs.map(c=>{ const r=SS[c][i]; t+=r.coste; v+=r.ventas; tot[c]=(tot[c]||0)+r.coste; return `<td class="sub">${r.coste?fmt(r.coste):''}</td>`; }).join(''); TT+=t; TV+=v; if(!t&&!v) return;
+    w+=`<tr><td><b>${s.etiqueta}</b></td><td class="sub">${s.lunes.slice(8)}/${s.lunes.slice(5,7)}</td>${cells}<td class="acc">${fmt(t)}</td><td class="sub">${v?fmt(v):''}</td><td class="sub">${v?pctTxt(t/v*100):''}</td></tr>`; });
+  w+=`</tbody><tfoot><tr class="r-total"><td colspan="2">TOTAL</td>${cs.map(c=>`<td>${fmt(tot[c]||0)}</td>`).join('')}<td>${fmt(TT)}</td><td>${fmt(TV)}</td><td>${TV?pctTxt(TT/TV*100):''}</td></tr></tfoot>`;
+  document.getElementById('tbl-per2-todos').innerHTML=w;
+}
+// Comparativa de los tres métodos mes a mes + real del año base
+function renderPerMetodos(){
+  const y=V.ejercicio, yb=NOM.ejercicio, met=metodoDe(centro), sum=a=>a.slice(1).reduce((x,y)=>x+y,0), R=resumenCentro(centro), N=nomDe(centro);
+  const filas=[[1,'Método 1 · Puestos'],[2,'Método 2 · % o importe'],[3,'Método 3 · Cargos por periodo']].map(([m,n])=>({m,n,a:totalPer(personalMetodo(centro,m))}));
+  let h=`<thead><tr><th>Método</th>${MS.map(m=>`<th>${m}</th>`).join('')}<th>Total</th><th>% ventas</th></tr></thead><tbody>`;
+  filas.forEach(f=>{ const t=sum(f.a); h+=`<tr${f.m===met?' class="r-total"':''}><td>${f.m===met?'★ ':''}${f.n}</td>${f.a.slice(1).map(x=>`<td>${x?fmt(x):''}</td>`).join('')}<td class="acc">${fmt(t)}</td><td>${R.vp[0]?pctTxt(t/R.vp[0]*100):'—'}</td></tr>`; });
+  h+=`<tr><td class="sub">Real ${yb} (nóminas)</td>${N.coste.slice(1).map(x=>`<td class="sub">${x?fmt(x):''}</td>`).join('')}<td class="sub">${fmt(sum(N.coste))}</td><td class="sub">${R.vb[0]?pctTxt(sum(N.coste)/R.vb[0]*100):'—'}</td></tr>`;
+  h+=`<tr><td class="sub">Ventas ${y} previstas</td>${R.vp.slice(1).map(x=>`<td class="sub">${x?fmt(x):''}</td>`).join('')}<td class="sub">${fmt(R.vp[0])}</td><td></td></tr></tbody>`;
+  document.getElementById('tbl-per-metodos').innerHTML=h;
+}
+
+// ───────────────────────────── MÉTODO 3: CARGOS POR PERIODO ─────────────────────────────
+let delPeriodos=new Set(), delCargos=new Set();
+function periodosDe(c){ return ((D.periodos&&D.periodos[c])||[]).filter(p=>!delPeriodos.has(p.id)).slice().sort((a,b)=>a.desde<b.desde?-1:a.desde>b.desde?1:0); }
+function cargosDe(c){ return (D.cargos||[]).filter(k=>k.centro===c && !delCargos.has(k.id)).slice().sort((a,b)=>(DEPTOS.indexOf(a.departamento)-DEPTOS.indexOf(b.departamento))||((a.orden||0)-(b.orden||0))); }
+// Coste del método 3: cantidad × coste/día del cargo × días del periodo. Finiquito: cuando baja la cantidad de un periodo al siguiente (o al acabar el último),
+// fq % del bruto acumulado por los que se van (parte proporcional), en el mes en que acaba el periodo.
+function calcCargos(c){
+  const hs=D.params.horas_semana||40, ssp=(D.params.ss_pct||0)/100, fq=(D.params.finiquito_pct||0)/100, Y=String(V.ejercicio), A=()=>Array(13).fill(0);
+  const out={ emp:{}, depto:{}, salarios:A(), finiq:A(), ss:A(), horas:A(), personas:A(), periodo:{} };
+  const per=periodosDe(c); per.forEach(p=>out.periodo[p.id]={coste:0,personas:0});
+  cargosDe(c).forEach(k=>{ const jor=+k.horas_semana||hs, extra=k.cobra_horas!==false?(k.pct_extra||0)/100:0, mes=A(), pp={}; let acum=0, fin=0; const finMes=A();
+    per.forEach((p,i)=>{ const n=+(k.cant||{})[p.id]||0; let s=0;
+      if(n>0){ const ini=p.desde<`${Y}-01-01`?`${Y}-01-01`:p.desde, fz=p.hasta>`${Y}-12-31`?`${Y}-12-31`:p.hasta;
+        for(let f=ini; f<=fz; f=sumaDia(f,1)){ const m=+f.slice(5,7); const cd=brutoEmp(k,f)*12/365*(jor/hs)*(1+extra)*n; mes[m]+=cd; s+=cd; out.horas[m]+=jor/7*n; } }
+      pp[p.id]=r2(s); acum+=s; out.periodo[p.id].coste+=s; out.periodo[p.id].personas+=n;
+      const next=per[i+1] ? +(k.cant||{})[per[i+1].id]||0 : 0, baja=Math.max(0,n-next);
+      if(baja>0 && n>0 && fq>0 && acum>0){ const f=r2(acum*(baja/n)*fq), m=+p.hasta.slice(5,7); if(p.hasta.slice(0,4)===Y){ fin+=f; finMes[m]+=f; } acum*=(1-baja/n); } });
+    for(let m=1;m<=12;m++) mes[m]=r2(mes[m]);
+    const anual=r2(mes.reduce((a,b)=>a+b,0)); out.emp[k.id]={mes, anual, pp, fin:r2(fin), finMes};
+    const dep=(out.depto[k.departamento] ||= A()); for(let m=1;m<=12;m++){ dep[m]+=mes[m]+finMes[m]; out.salarios[m]+=mes[m]; out.finiq[m]+=finMes[m]; } });
+  // personas por mes: suma de la cantidad máxima de cada cargo en los periodos que tocan el mes
+  cargosDe(c).forEach(k=>{ for(let m=1;m<=12;m++){ const a=`${Y}-${String(m).padStart(2,'0')}-01`, z=`${Y}-${String(m).padStart(2,'0')}-${new Date(V.ejercicio,m,0).getDate()}`; let mx=0; per.forEach(p=>{ if(p.desde<=z&&p.hasta>=a) mx=Math.max(mx,+(k.cant||{})[p.id]||0); }); out.personas[m]+=mx; } });
+  for(let m=1;m<=12;m++){ out.salarios[m]=r2(out.salarios[m]); out.finiq[m]=r2(out.finiq[m]); out.ss[m]=r2((out.salarios[m]+out.finiq[m])*ssp); out.horas[m]=Math.round(out.horas[m]); }
+  return out;
+}
+function periodosDesdePauta(){ const c=centro, Y=String(V.ejercicio), Pa=D.pauta[c]||{}, rows=D.dia[c]||{}, hayPauta=Object.keys(Pa).length>0;
+  const abierto=f=> hayPauta ? !!Pa[f]?.abierto : (rows[f]?.importe||0)>0; const nuevos=[];
+  for(let m=1;m<=12;m++){ const fs=fechasAnio(V.ejercicio).filter(f=>+f.slice(5,7)===m&&abierto(f)); if(fs.length) nuevos.push({desde:fs[0],hasta:fs[fs.length-1]}); }
+  if(!nuevos.length){ for(let m=1;m<=12;m++) nuevos.push({desde:`${Y}-${String(m).padStart(2,'0')}-01`,hasta:`${Y}-${String(m).padStart(2,'0')}-${new Date(V.ejercicio,m,0).getDate()}`}); }
+  if(periodosDe(c).length && !confirm(`Sustituir los ${periodosDe(c).length} periodos de ${c} por ${nuevos.length} periodos según la pauta? Las cantidades de cada cargo se perderán.`)) return;
+  periodosDe(c).forEach(p=>delPeriodos.add(p.id)); D.periodos[c]=nuevos.map((p,i)=>({id:crypto.randomUUID(),centro:c,desde:p.desde,hasta:p.hasta,orden:i+1,_dirty:true}));
+  cargosDe(c).forEach(k=>{ k.cant={}; k._dirty=true; }); markDirty('cargos'); recalcCentros.add(c); renderPersonal(); }
+function addPeriodo(){ const c=centro, per=periodosDe(c), Y=String(V.ejercicio); const last=per[per.length-1]; const desde=last?sumaDia(last.hasta,1):`${Y}-01-01`; if(desde>`${Y}-12-31`) return alert('El año ya está cubierto.'); const hasta=sumaDia(desde,30)>`${Y}-12-31`?`${Y}-12-31`:sumaDia(desde,30);
+  (D.periodos[c] ||= []).push({id:crypto.randomUUID(),centro:c,desde,hasta,orden:per.length+1,_dirty:true}); markDirty('cargos'); recalcCentros.add(c); renderPersonal(); }
+function setPeriodo(id,k,el,blur){ const p=(D.periodos[centro]||[]).find(x=>x.id===id); if(!p) return; const v=el.value, completa=v&&+v.slice(0,4)>=2000; if(blur){ el.value=p[k]; renderPersonal(); return; } if(!completa||v===p[k]) return; p[k]=v; p._dirty=true; markDirty('cargos'); recalcCentros.add(centro); }
+function delPeriodo(id){ const p=(D.periodos[centro]||[]).find(x=>x.id===id); if(!p) return; if(!confirm('¿Quitar este periodo? Se pierden las cantidades que tenga.')) return; if(p._dirty&&!p._guardado) D.periodos[centro]=D.periodos[centro].filter(x=>x.id!==id); else delPeriodos.add(id); cargosDe(centro).forEach(k=>{ if(k.cant[id]!=null){ delete k.cant[id]; k._dirty=true; } }); markDirty('cargos'); recalcCentros.add(centro); renderPersonal(); }
+function addCargo(){ const c=centro; if(!periodosDe(c).length) periodosDesdePauta(); D.cargos.push({id:crypto.randomUUID(),centro:c,departamento:c==='BODEGA'?'BODEGA':c==='ESTRUCTURA'?'OFICINA':c==='PRODUCCION'?'COCINA':'SALA',puesto:'Nuevo cargo',nivel:4,bruto_manual:null,bruto_manual_2:null,horas_semana:D.params.horas_semana||40,cobra_horas:true,pct_extra:10,orden:cargosDe(c).length+1,cant:{},_dirty:true,_nuevo:true}); markDirty('cargos'); recalcCentros.add(c); renderPersonal(); }
+function dupCargo(id){ const k=D.cargos.find(x=>x.id===id); if(!k) return; D.cargos.splice(D.cargos.indexOf(k)+1,0,{...k,id:crypto.randomUUID(),cant:{...k.cant},orden:(k.orden||0)+1,_dirty:true,_nuevo:true}); markDirty('cargos'); recalcCentros.add(centro); renderPersonal(); }
+function delCargo(id){ const k=D.cargos.find(x=>x.id===id); if(!k) return; if(!confirm(`¿Quitar el cargo ${k.puesto||''}?`)) return; if(k._nuevo) D.cargos=D.cargos.filter(x=>x.id!==id); else delCargos.add(id); markDirty('cargos'); recalcCentros.add(centro); renderPersonal(); }
+function setCargo(id,k,v){ const g=D.cargos.find(x=>x.id===id); if(!g) return;
+  if(k==='nivel') g.nivel=v===''?null:+v; else if(k==='bruto_manual'||k==='bruto_manual_2') g[k]=v===''?null:+v; else if(k==='pct_extra') g.pct_extra=+v||0; else if(k==='horas_semana') g.horas_semana=Math.max(1,+v||40); else if(k==='cobra_horas') g.cobra_horas=!!v; else g[k]=v;
+  g._dirty=true; markDirty('cargos'); recalcCentros.add(centro); renderPersonal(); }
+function setCant(id,pid,v){ const g=D.cargos.find(x=>x.id===id); if(!g) return; const n=parseNum(v); g.cant[pid]=n>0?n:0; g._dirty=true; markDirty('cargos'); recalcCentros.add(centro); renderPersonal(); }
+function renderCargos(){
+  const c=centro, y=V.ejercicio, per=periodosDe(c), kg=cargosDe(c), K=calcCargos(c), ssp=(D.params.ss_pct||0)/100, dm=f=>f?`${f.slice(8)}/${f.slice(5,7)}`:'', e=etqBruto();
+  document.getElementById('per-cargos-sub').innerHTML=`Como el Excel: filas = cargos tipo (puesto, nivel o bruto manual, jornada) y columnas = <b>periodos</b> con fecha desde/hasta (edítalas en la cabecera); en cada celda, la <b>cantidad de personas</b>. Coste = cantidad × bruto × 12/365 × jornada/40 (+ % horas) × días del periodo. Cuando la cantidad baja de un periodo al siguiente, o al acabar el último, los que se van generan <b>finiquito</b> (${D.params.finiquito_pct} % de su bruto acumulado). SS: ${D.params.ss_pct} %.${cambioConvenio()?` Cambio de convenio el ${cambioConvenio().split('-').reverse().join('/')}: brutos manuales +${subidaConvenio()} % salvo que pongas otro en «Bruto ${e.b}».`:''}`;
+  if(!per.length){ document.getElementById('tbl-cargos').innerHTML='<tbody><tr><td class="sub">Sin periodos. Pulsa <b>Periodos según pauta</b> o <b>+ Periodo</b>, y después <b>+ Cargo</b>.</td></tr></tbody>'; return; }
+  const thPer=per.map(p=>`<th style="min-width:118px"><div style="display:flex;flex-direction:column;gap:2px;align-items:center"><input type="date" class="inp" style="height:22px;width:112px;font-size:10px" value="${p.desde}" onchange="setPeriodo('${p.id}','desde',this)" onblur="setPeriodo('${p.id}','desde',this,true)"><input type="date" class="inp" style="height:22px;width:112px;font-size:10px" value="${p.hasta}" onchange="setPeriodo('${p.id}','hasta',this)" onblur="setPeriodo('${p.id}','hasta',this,true)"><span class="chip" style="cursor:pointer;color:var(--red)" onclick="delPeriodo('${p.id}')">quitar</span></div></th>`).join('');
+  let h=`<thead><tr><th>Depto</th><th>Cargo</th><th>Nivel</th><th>Bruto ${e.a}</th><th>Bruto ${e.b}</th><th>Jornada</th><th>Horas</th><th>%</th>${thPer}<th>Bruto año</th><th>Finiq.</th><th>SS</th><th>Coste</th><th></th></tr></thead><tbody>`;
+  kg.forEach(k=>{ const r=K.emp[k.id]||{anual:0,fin:0,pp:{}};
+    h+=`<tr><td class="edit"><select class="inp" onchange="setCargo('${k.id}','departamento',this.value)">${DEPTOS.map(d=>`<option ${d===k.departamento?'selected':''}>${d}</option>`).join('')}</select></td>
+      <td class="edit"><input type="text" style="width:130px;text-align:left" value="${(k.puesto||'').replace(/"/g,'&quot;')}" onchange="setCargo('${k.id}','puesto',this.value)"></td>
+      <td class="edit"><select class="inp" onchange="setCargo('${k.id}','nivel',this.value)"><option value="">—</option>${NIVELES().map(n=>`<option value="${n}" ${n===k.nivel?'selected':''}>${n}</option>`).join('')}</select></td>
+      <td class="edit"><input type="number" step="10" style="width:72px" value="${k.bruto_manual??''}" placeholder="${k.nivel?fmt(brutoConvenio(k.nivel,`${y}-01-01`)):'—'}" title="Vacío = convenio del nivel" onchange="setCargo('${k.id}','bruto_manual',this.value)"></td>
+      <td class="edit">${k.bruto_manual>0?`<input type="number" step="10" style="width:72px" class="${k.bruto_manual_2>0?'manual':''}" value="${k.bruto_manual_2??''}" placeholder="${fmt(brutoManual2(k))}" onchange="setCargo('${k.id}','bruto_manual_2',this.value)">`:`<span class="sub">${k.nivel&&cambioConvenio()?fmt(brutoConvenio(k.nivel,cambioConvenio())):''}</span>`}</td>
+      <td class="edit"><input type="number" step="1" min="1" max="60" style="width:46px" value="${k.horas_semana??40}" onchange="setCargo('${k.id}','horas_semana',this.value)"></td>
+      <td class="edit" style="text-align:center"><input type="checkbox" ${k.cobra_horas!==false?'checked':''} onchange="setCargo('${k.id}','cobra_horas',this.checked)"></td>
+      <td class="edit"><input type="number" step="1" style="width:46px" value="${k.pct_extra}" ${k.cobra_horas===false?'disabled':''} onchange="setCargo('${k.id}','pct_extra',this.value)"></td>
+      ${per.map(p=>`<td class="edit" title="${r.pp[p.id]?fmt(r.pp[p.id])+' € bruto en este periodo':''}"><input type="text" inputmode="decimal" style="width:48px;text-align:center" value="${k.cant[p.id]?(+k.cant[p.id]).toLocaleString('es-ES'):''}" onchange="setCant('${k.id}','${p.id}',this.value)" onfocus="this.select()"></td>`).join('')}
+      <td class="acc">${fmt(r.anual)}</td><td>${r.fin?fmt(r.fin):''}</td><td class="sub">${fmt((r.anual+r.fin)*ssp)}</td><td class="acc">${fmt((r.anual+r.fin)*(1+ssp))}</td>
+      <td style="white-space:nowrap"><span class="chip" style="cursor:pointer" title="Duplicar cargo" onclick="dupCargo('${k.id}')">⧉</span> <span class="chip" style="cursor:pointer;color:var(--red)" onclick="delCargo('${k.id}')">quitar</span></td></tr>`; });
+  const sum=a=>a.slice(1).reduce((x,y)=>x+y,0), ts=sum(K.salarios), tf=sum(K.finiq), tss=sum(K.ss);
+  h+=`</tbody><tfoot><tr class="r-total"><td colspan="8">Personas por periodo</td>${per.map(p=>`<td>${K.periodo[p.id].personas||''}</td>`).join('')}<td colspan="5"></td></tr>`;
+  h+=`<tr class="r-total"><td colspan="8">Bruto por periodo</td>${per.map(p=>`<td>${K.periodo[p.id].coste?fmt(K.periodo[p.id].coste):''}</td>`).join('')}<td>${fmt(ts)}</td><td>${fmt(tf)}</td><td>${fmt(tss)}</td><td>${fmt(ts+tf+tss)}</td><td></td></tr></tfoot>`;
+  document.getElementById('tbl-cargos').innerHTML = kg.length ? h : `<thead><tr><th>Cargo</th>${thPer}</tr></thead><tbody><tr><td class="sub" colspan="${per.length+1}">Sin cargos. Pulsa <b>+ Cargo</b>.</td></tr></tbody>`;
 }
 // Personas y equivalentes a jornada completa por departamento y mes: {depto:{n:[13], fte:[13]}}
 function personasDe(c){
@@ -1438,7 +1539,7 @@ function recalcGastos(c){
 }
 function syncManual(c){ Object.keys(D.gastosManual).forEach(k=>{ if(k.startsWith(c+'|')) delete D.gastosManual[k]; }); const G=gastosDe(c); Object.keys(G).forEach(cta=>Object.keys(G[cta]).forEach(m=>{ if(G[cta][m].manual) D.gastosManual[`${c}|${cta}|${m}`]=G[cta][m].importe; })); }
 async function renderGastos(){
-  if(+(D.params.personal2_pyg||0)===1) await ensureNominas();   // Personal 2 alimenta el PyG: hacen falta las nóminas del año base
+  await ensureNominas();   // el método 2 de personal necesita las nóminas del año base
   document.getElementById('gas-centro').textContent=centro;
   if(!BASEG){ loading(true,'Leyendo real del PyG…'); try{ await cargarBaseGastos(); CENTROS.forEach(c=>{ if(!Object.keys(gastosDe(c)).length && BASEG.data[c]) { recalcGastos(c); } }); } finally{ loading(false); } }
   const G=gastosDe(centro), K=calcCompras(centro), P=personalPyG(centro), VI=ventasInternas();
@@ -1524,7 +1625,7 @@ async function ensureReal(){ const yb=V.base_ejercicio||(V.ejercicio-1); if(REAL
 function realResumen(c){ if(!REALM||!Object.keys(REALM.data).length) return null; if(c!=='TODOS') return REALM.data[c]||{}; const out={}; Object.keys(REALM.data).forEach(cc=>Object.keys(REALM.data[cc]).forEach(cta=>{ if(cuentaInfo(cta).tipo==='MERCADO INTERNO') return; const a=(out[cta] ||= Array(13).fill(0)); for(let m=1;m<=12;m++) a[m]=r2(a[m]+REALM.data[cc][cta][m]); })); return out; }
 function hojaPyg(c){ if(!PYGHOJA) return null; if(c!=='TODOS') return PYGHOJA[c]||{}; const out={}; Object.keys(PYGHOJA).forEach(cc=>Object.keys(PYGHOJA[cc]).forEach(cta=>{ if(cuentaInfo(cta).tipo==='MERCADO INTERNO') return; const a=(out[cta] ||= Array(13).fill(0)); for(let m=1;m<=12;m++) a[m]=r2(a[m]+PYGHOJA[cc][cta][m]); })); return out; }
 async function renderResumen(){
-  if(+(D.params.personal2_pyg||0)===1) await ensureNominas();
+  await ensureNominas();
   document.getElementById('res-centro').textContent=resCentro;
   document.getElementById('seg-res').innerHTML=['TODOS',...CENTROS].map(c=>`<button class="${c===resCentro?'active':''}" onclick="resCentro='${c}';renderResumen()">${c}</button>`).join('');
   if(!BASEG){ loading(true,'Leyendo PyG…'); try{ await cargarBaseGastos(); CENTROS.forEach(c=>{ if(!Object.keys(gastosDe(c)).length && BASEG.data[c]) recalcGastos(c); }); } finally{ loading(false); } }
@@ -1621,7 +1722,7 @@ function descargarCompleto(){
 
 // ───────────────────────────── GUARDAR ─────────────────────────────
 async function guardar(){
-  if(+(D.params.personal2_pyg||0)===1) await ensureNominas();   // Personal 2 alimenta el PyG: hacen falta las nóminas del año base
+  await ensureNominas();   // el método 2 de personal necesita las nóminas del año base
   if(!V) return; if(!dirty()) return toast('Nada que guardar');
   const btn=document.getElementById('btn-guardar'); btn.disabled=true;
   try{
@@ -1643,6 +1744,18 @@ async function guardar(){
     if(dirtySet.has('params')){
       await sbUpsert('pre_parametros',Object.keys(D.params).map(k=>({version_id:vid,clave:k,valor:D.params[k]})),'version_id,clave');
     }
+    if(dirtySet.has('cargos')){
+      for(const id of delCargos) await sbDelete('pre_cargos',`id=eq.${id}`);
+      for(const id of delPeriodos) await sbDelete('pre_periodos',`id=eq.${id}`);
+      D.cargos=D.cargos.filter(k=>!delCargos.has(k.id)); Object.keys(D.periodos).forEach(c=>{ D.periodos[c]=D.periodos[c].filter(p=>!delPeriodos.has(p.id)); }); delCargos=new Set(); delPeriodos=new Set();
+      const per=[]; Object.keys(D.periodos).forEach(c=>D.periodos[c].forEach(p=>{ if(p._dirty) per.push({id:p.id,version_id:vid,centro:c,desde:p.desde,hasta:p.hasta,orden:p.orden||0}); }));
+      if(per.length) await sbUpsert('pre_periodos',per,'id');
+      const kg=D.cargos.filter(k=>k._dirty).map(k=>({id:k.id,version_id:vid,centro:k.centro,departamento:k.departamento,puesto:k.puesto||null,nivel:k.nivel,bruto_manual:k.bruto_manual,bruto_manual_2:k.bruto_manual_2,horas_semana:+k.horas_semana||40,cobra_horas:k.cobra_horas!==false,pct_extra:k.pct_extra||0,orden:k.orden||0}));
+      if(kg.length) await sbUpsert('pre_cargos',kg,'id');
+      const cp=[]; D.cargos.filter(k=>k._dirty).forEach(k=>{ const ids=new Set((D.periodos[k.centro]||[]).map(p=>p.id)); Object.keys(k.cant).forEach(pid=>{ if(ids.has(pid)) cp.push({cargo_id:k.id,periodo_id:pid,cantidad:+k.cant[pid]||0}); }); });
+      if(cp.length) await sbUpsert('pre_cargos_periodo',cp,'cargo_id,periodo_id');
+      Object.keys(D.periodos).forEach(c=>D.periodos[c].forEach(p=>{ delete p._dirty; })); D.cargos.forEach(k=>{ delete k._dirty; });
+    }
     if(dirtySet.has('per2')){
       await sbDelete('pre_personal2',`version_id=eq.${vid}`);
       const rows=[]; Object.keys(D.per2).forEach(c=>Object.keys(D.per2[c]).forEach(m=>{ const r=D.per2[c][m]; if(r.pct==null&&r.importe==null) return; rows.push({version_id:vid,centro:c,mes:+m,pct:r.pct,importe:r.importe}); }));
@@ -1660,7 +1773,7 @@ async function guardar(){
     if(dirtySet.has('plantilla')){
       for(const id of delPlantilla) await sbDelete('pre_plantilla',`id=eq.${id}`);
       D.plantilla=D.plantilla.filter(p=>!delPlantilla.has(p.id)); delPlantilla=new Set();
-      const emp=D.plantilla.filter(p=>p._dirty).map(p=>({id:p.id,version_id:vid,centro:p.centro,departamento:p.departamento,nombre:p.nombre,puesto:p.puesto||null,nivel:p.nivel,bruto_manual:p.bruto_manual,horas_semana:+p.horas_semana||40,fecha_inicio:p.fecha_inicio||null,fecha_fin:p.fecha_fin||null,cobra_horas:p.cobra_horas!==false,pct_extra:p.pct_extra,empleado_id:p.empleado_id,orden:p.orden||0,notas:p.notas||null}));
+      const emp=D.plantilla.filter(p=>p._dirty).map(p=>({id:p.id,version_id:vid,centro:p.centro,departamento:p.departamento,nombre:p.nombre,puesto:p.puesto||null,nivel:p.nivel,bruto_manual:p.bruto_manual,bruto_manual_2:p.bruto_manual_2,horas_semana:+p.horas_semana||40,fecha_inicio:p.fecha_inicio||null,fecha_fin:p.fecha_fin||null,cobra_horas:p.cobra_horas!==false,pct_extra:p.pct_extra,empleado_id:p.empleado_id,orden:p.orden||0,notas:p.notas||null}));
       if(emp.length) await sbUpsert('pre_plantilla',emp,'id');
       const hs=[]; D.plantilla.filter(p=>p._horasDirty).forEach(p=>SEM.forEach(w=>hs.push({plantilla_id:p.id,semana:w.n,horas:+(D.horas[p.id]||{})[w.n]||0})));
       if(hs.length) await sbUpsert('pre_plantilla_horas',hs,'plantilla_id,semana');
@@ -1813,7 +1926,7 @@ async function crearVersion(){
     loading(true,'Creando versión…');
     const [nv] = await sbFetch('pre_versiones',{method:'POST',headers:{'Prefer':'return=representation'},body:JSON.stringify({cuenta_id:CUENTA_ID,ejercicio:ej,nombre,base_ejercicio:base,mes_cierre_base:mc,vigente:!versiones.some(v=>v.ejercicio===ej)})});
     if(copiar){
-      const q=`version_id=eq.${copiar}`, strip=r=>{ const {version_id,...o}=r; return {...o,version_id:nv.id}; };
+      const q=`version_id=eq.${copiar}`, strip=r=>{ const {version_id,...o}=r; return {...o,version_id:nv.id}; }, pv=versiones.find(v=>v.id===copiar);
       const [sub,mix,cp,par,coef,pl] = await Promise.all([sbAll(`pre_subida_mes?${q}&select=centro,mes,pct`),sbAll(`pre_mix_familia?${q}&select=centro,familia,pct,pct_ref`),sbAll(`pre_compras_pct?${q}&select=centro,familia,pct_ext,pct_int,ref_ext,ref_int`),sbAll(`pre_parametros?${q}&select=clave,valor`),sbAll(`pre_coef_cuenta?${q}&select=centro,cuenta,coef`),sbAll(`pre_plantilla?${q}&select=id,centro,departamento,nombre,puesto,nivel,bruto_manual,horas_semana,fecha_inicio,fecha_fin,cobra_horas,pct_extra,empleado_id,orden,notas`)]);
       const vid=nv.id;
       if(sub.length) await sbInsert('pre_subida_mes',sub.map(r=>({...r,version_id:vid})));
@@ -1822,9 +1935,15 @@ async function crearVersion(){
       if(par.length) await sbInsert('pre_parametros',par.map(r=>({...r,version_id:vid})));
       if(coef.length) await sbInsert('pre_coef_cuenta',coef.map(r=>({...r,version_id:vid})));
       const p2=await sbAll(`pre_personal2?${q}&select=centro,mes,pct,importe`); if(p2.length) await sbInsert('pre_personal2',p2.map(r=>({...r,version_id:vid})));
+      const [pers,kgs,kps]=await Promise.all([sbAll(`pre_periodos?${q}&select=id,centro,desde,hasta,orden`),sbAll(`pre_cargos?${q}&select=id,centro,departamento,puesto,nivel,bruto_manual,bruto_manual_2,horas_semana,cobra_horas,pct_extra,orden`),sbAll(`pre_cargos_periodo?select=cargo_id,periodo_id,cantidad,pre_cargos!inner(version_id)&pre_cargos.version_id=eq.${copiar}`)]);
+      const mapP={}, mapK={}; pers.forEach(p=>mapP[p.id]=crypto.randomUUID()); kgs.forEach(k=>mapK[k.id]=crypto.randomUUID());
+      const shiftP=pv?(ej-pv.ejercicio)*364:0;
+      if(pers.length) await sbInsert('pre_periodos',pers.map(p=>({...p,id:mapP[p.id],version_id:vid,desde:addDays(p.desde,shiftP),hasta:addDays(p.hasta,shiftP)})));
+      if(kgs.length) await sbInsert('pre_cargos',kgs.map(k=>({...k,id:mapK[k.id],version_id:vid})));
+      if(kps.length) await sbInsert('pre_cargos_periodo',kps.filter(r=>mapK[r.cargo_id]&&mapP[r.periodo_id]).map(r=>({cargo_id:mapK[r.cargo_id],periodo_id:mapP[r.periodo_id],cantidad:r.cantidad})));
       // pauta: misma pauta desplazada 364 días (mismo día de la semana)
       const pauta=await sbAll(`pre_pauta?${q}&select=centro,fecha,abierto,servicio,hora_apertura,hora_cierre`);
-      const pv=versiones.find(v=>v.id===copiar); const shift=pv?(ej-pv.ejercicio)*364:0;
+      const shift=pv?(ej-pv.ejercicio)*364:0;
       const pRows=pauta.map(r=>({...r,version_id:vid,fecha:addDays(r.fecha,shift)})).filter(r=>r.fecha.slice(0,4)===String(ej));
       if(pRows.length) await sbUpsert('pre_pauta',pRows,'version_id,centro,fecha');
       // plantilla + horas

@@ -88,10 +88,20 @@ otros ingresos se ven pero no se restan.
 En Personal hay una tercera pestaña, «Personas por departamento»: cuántos puestos hay cada mes en cada departamento,
 con los equivalentes a jornada completa entre paréntesis, para el centro elegido y para todos los centros juntos.
 
-## Personal 2
+## Personal 2 (ya integrado en Personal, ver más abajo)
 Presupuesta el personal como las compras: para cada centro y mes ves el % que el personal supuso sobre las ventas el
 año pasado (nóminas reales de Ratios) y fijas el % objetivo de este año, que se aplica a los ingresos previstos. En los
 meses sin ventas, y en Bodega, Producción y Estructura (marcados «por importe fijo»), pones un importe. «Reparto
 semanal» distribuye el mes entre los días abiertos de la pauta y «Todos los centros» suma por mes y por semana. La
 columna «Plantilla» compara con lo que suma la pestaña Personal, donde los responsables de centro detallan persona a
 persona. El PyG sigue tomando el personal de la plantilla salvo que marques «Alimentar el PyG con Personal 2» y guardes.
+
+## Personal: tres métodos por centro
+Arriba de la pestaña Personal eliges, para cada centro, cómo se calcula su presupuesto de personal; el elegido es el
+que va al PyG. **1 · Puestos**: lista persona a persona con nivel, jornada y fechas. **2 · % o importe**: el % de
+personal sobre ventas de cada mes del año pasado y el objetivo de este año, como % o como importe (al cambiar uno se
+recalcula el otro); Bodega, Producción, Estructura y Tienda van por importe. **3 · Cargos por periodo**: como el Excel,
+cargos tipo en filas y periodos en columnas, con la cantidad de personas en cada celda; el periodo se define con sus
+fechas y «Periodos según pauta» propone uno por mes de apertura. «Resumen mensual» muestra los tres métodos a la vez
+frente al real, para comparar antes de elegir. El 1 de abril cambia el convenio: los niveles pasan a la tabla nueva y
+los brutos manuales suben lo mismo (3,5 %) salvo que escribas otro importe en la columna «Bruto desde abr».
