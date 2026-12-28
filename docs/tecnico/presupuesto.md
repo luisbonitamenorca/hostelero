@@ -177,3 +177,8 @@ métodos + real, y detalle del elegido) · Reparto semanal · Personas por depar
   `subidaConvenio()` = mediana de la subida de los niveles (3,5 %; sobreescribible con `personal_subida_manual_pct`).
   Los brutos manuales (plantilla y cargos) tienen dos columnas, hasta y desde el cambio: `bruto_manual_2` o, si está
   vacío, `bruto_manual × (1+subida)`. Los niveles cambian solos de tabla.
+
+## v5.2 — Departamento TIENDA (28-12-2026)
+`pre_departamentos` incluye TIENDA (orden 9); `DEPTOS` también. `deptoDefecto(c)` da el departamento por defecto al
+crear puestos o cargos (Tienda → TIENDA). La plantilla de Tienda se pasó de RECEPCION/SALA a TIENDA y pre_nominas se
+reagrupó.

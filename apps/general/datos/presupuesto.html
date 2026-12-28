@@ -196,7 +196,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v5.1</div>
+      <div class="side-version">Presupuesto · v5.2</div>
     </div>
   </aside>
 
@@ -592,7 +592,7 @@ let REFG = null;     // real de compras (v_gastos_real_mes): {ejercicio, data:{c
 let SEM = [];        // semanas ISO del ejercicio [{n, lunes, mes}]
 let subPer = 'plantilla';
 let delPlantilla = new Set(); // ids de empleados borrados pendientes de guardar
-const MAP_DEPTO = { 'COCINA':'COCINA','SALA':'SALA','RECEPCIÓN':'RECEPCION','RECEPCION':'RECEPCION','CAMPO':'CAMPO','BODEGA':'BODEGA','ADMINISTRACIÓN':'OFICINA','ADMINISTRACION':'OFICINA','DIRECCIÓN':'OFICINA','DIRECCION':'OFICINA','VISITAS':'RECEPCION','MANTENIMIENTO':'LOGISTICA','LOGÍSTICA':'LOGISTICA','LOGISTICA':'LOGISTICA','PICA':'PICA','OFICINA':'OFICINA' };
+const MAP_DEPTO = { 'TIENDA':'TIENDA','COCINA':'COCINA','SALA':'SALA','RECEPCIÓN':'RECEPCION','RECEPCION':'RECEPCION','CAMPO':'CAMPO','BODEGA':'BODEGA','ADMINISTRACIÓN':'OFICINA','ADMINISTRACION':'OFICINA','DIRECCIÓN':'OFICINA','DIRECCION':'OFICINA','VISITAS':'RECEPCION','MANTENIMIENTO':'LOGISTICA','LOGÍSTICA':'LOGISTICA','LOGISTICA':'LOGISTICA','PICA':'PICA','OFICINA':'OFICINA' };
 const MAP_CENTRO_NOMBRE = { 'BINIFADET BODEGA':'BODEGA','BINIFADET RESTAURANTE':'BINIFADET','BINIFADET TIENDA':'TIENDA','CASA TIRANT':'TIRANT','COCINA PRODUCCION':'PRODUCCION','ESTRUCTURA':'ESTRUCTURA','TAMARINDOS BAR':'TAMARINDOS BAR','TAMARINDOS RESTAURANTE':'TAMARINDOS' };
 const SIN_COMPRAS_PCT = ['BODEGA','PRODUCCION','ESTRUCTURA']; // compras a mano (Otros gastos)
 let BASEG = null;    // base de gastos del año anterior: {origen:[], data:{centro:{cuenta:[13]}}}
@@ -1157,7 +1157,8 @@ async function renderPersonal(){
   if(subPer==='personas') renderPerPersonas();
   if(subPer==='resumen'){ await ensureReal(); renderPerMetodos(); renderPerResumen(personalMetodo(centro)); }
 }
-const DEPTOS=['RECEPCION','SALA','COCINA','PICA','CAMPO','BODEGA','LOGISTICA','OFICINA'];
+const DEPTOS=['RECEPCION','SALA','COCINA','PICA','CAMPO','BODEGA','LOGISTICA','OFICINA','TIENDA'];
+const deptoDefecto=c=>c==='BODEGA'?'BODEGA':c==='ESTRUCTURA'?'OFICINA':c==='PRODUCCION'?'COCINA':c==='TIENDA'?'TIENDA':'SALA';
 const NIVELES=()=>[...new Set(convenio.map(r=>r.nivel))].sort((a,b)=>a-b);
 function renderPlantilla(K,pl){
   const T=temporadaDe(centro), y=V.ejercicio, dmy=f=>f?f.split('-').reverse().join('/'):'';
@@ -1195,7 +1196,7 @@ function setEmp(id,k,v){ const p=D.plantilla.find(x=>x.id===id); if(!p) return;
   else if(k==='fecha_fin'||k==='fecha_inicio') p[k]=v||null; else if(k==='cobra_horas') p.cobra_horas=!!v; else p[k]=v;
   p._dirty=true; markDirty('plantilla'); recalcCentros.add(centro); renderPersonal(); }
 function addEmpleado(){ const id=crypto.randomUUID(), T=temporadaDe(centro), todo=['BODEGA','ESTRUCTURA'].includes(centro)||!T;
-  D.plantilla.push({id,version_id:V.id,centro,departamento:centro==='BODEGA'?'BODEGA':centro==='ESTRUCTURA'?'OFICINA':centro==='PRODUCCION'?'COCINA':'SALA',nombre:'Nuevo',puesto:'',nivel:4,bruto_manual:null,horas_semana:D.params.horas_semana||40,fecha_inicio:todo?null:T.ini,fecha_fin:todo?null:T.fin,cobra_horas:!todo,pct_extra:10,empleado_id:null,orden:plantillaDe(centro).length+1,notas:null,_dirty:true,_nuevo:true});
+  D.plantilla.push({id,version_id:V.id,centro,departamento:deptoDefecto(centro),nombre:'Nuevo',puesto:'',nivel:4,bruto_manual:null,horas_semana:D.params.horas_semana||40,fecha_inicio:todo?null:T.ini,fecha_fin:todo?null:T.fin,cobra_horas:!todo,pct_extra:10,empleado_id:null,orden:plantillaDe(centro).length+1,notas:null,_dirty:true,_nuevo:true});
   markDirty('plantilla'); recalcCentros.add(centro); setSubPer('plantilla', document.querySelector('#seg-per button')); }
 function dupEmp(id){ const p=D.plantilla.find(x=>x.id===id); if(!p) return; const n={...p,id:crypto.randomUUID(),nombre:p.puesto||p.nombre,empleado_id:null,orden:(p.orden||0)+1,_dirty:true,_nuevo:true}; delete n._horasDirty; D.plantilla.splice(D.plantilla.indexOf(p)+1,0,n); markDirty('plantilla'); recalcCentros.add(centro); renderPersonal(); }
 function delEmp(id){ const p=D.plantilla.find(x=>x.id===id); if(!p) return; if(!confirm(`¿Quitar a ${p.nombre} de la plantilla prevista?`)) return; if(p._nuevo) D.plantilla=D.plantilla.filter(x=>x.id!==id); else delPlantilla.add(id); markDirty('plantilla'); recalcCentros.add(centro); renderPersonal(); }
@@ -1357,7 +1358,7 @@ function addPeriodo(){ const c=centro, per=periodosDe(c), Y=String(V.ejercicio);
   (D.periodos[c] ||= []).push({id:crypto.randomUUID(),centro:c,desde,hasta,orden:per.length+1,_dirty:true}); markDirty('cargos'); recalcCentros.add(c); renderPersonal(); }
 function setPeriodo(id,k,el,blur){ const p=(D.periodos[centro]||[]).find(x=>x.id===id); if(!p) return; const v=el.value, completa=v&&+v.slice(0,4)>=2000; if(blur){ el.value=p[k]; renderPersonal(); return; } if(!completa||v===p[k]) return; p[k]=v; p._dirty=true; markDirty('cargos'); recalcCentros.add(centro); }
 function delPeriodo(id){ const p=(D.periodos[centro]||[]).find(x=>x.id===id); if(!p) return; if(!confirm('¿Quitar este periodo? Se pierden las cantidades que tenga.')) return; if(p._dirty&&!p._guardado) D.periodos[centro]=D.periodos[centro].filter(x=>x.id!==id); else delPeriodos.add(id); cargosDe(centro).forEach(k=>{ if(k.cant[id]!=null){ delete k.cant[id]; k._dirty=true; } }); markDirty('cargos'); recalcCentros.add(centro); renderPersonal(); }
-function addCargo(){ const c=centro; if(!periodosDe(c).length) periodosDesdePauta(); D.cargos.push({id:crypto.randomUUID(),centro:c,departamento:c==='BODEGA'?'BODEGA':c==='ESTRUCTURA'?'OFICINA':c==='PRODUCCION'?'COCINA':'SALA',puesto:'Nuevo cargo',nivel:4,bruto_manual:null,bruto_manual_2:null,horas_semana:D.params.horas_semana||40,cobra_horas:true,pct_extra:10,orden:cargosDe(c).length+1,cant:{},_dirty:true,_nuevo:true}); markDirty('cargos'); recalcCentros.add(c); renderPersonal(); }
+function addCargo(){ const c=centro; if(!periodosDe(c).length) periodosDesdePauta(); D.cargos.push({id:crypto.randomUUID(),centro:c,departamento:deptoDefecto(c),puesto:'Nuevo cargo',nivel:4,bruto_manual:null,bruto_manual_2:null,horas_semana:D.params.horas_semana||40,cobra_horas:true,pct_extra:10,orden:cargosDe(c).length+1,cant:{},_dirty:true,_nuevo:true}); markDirty('cargos'); recalcCentros.add(c); renderPersonal(); }
 function dupCargo(id){ const k=D.cargos.find(x=>x.id===id); if(!k) return; D.cargos.splice(D.cargos.indexOf(k)+1,0,{...k,id:crypto.randomUUID(),cant:{...k.cant},orden:(k.orden||0)+1,_dirty:true,_nuevo:true}); markDirty('cargos'); recalcCentros.add(centro); renderPersonal(); }
 function delCargo(id){ const k=D.cargos.find(x=>x.id===id); if(!k) return; if(!confirm(`¿Quitar el cargo ${k.puesto||''}?`)) return; if(k._nuevo) D.cargos=D.cargos.filter(x=>x.id!==id); else delCargos.add(id); markDirty('cargos'); recalcCentros.add(centro); renderPersonal(); }
 function setCargo(id,k,v){ const g=D.cargos.find(x=>x.id===id); if(!g) return;
@@ -1443,7 +1444,7 @@ async function importarDesdeRRHH(){
     const nuevos=emps.filter(e=>codeDe[e.centro_principal_id]===centro && !ya.has(e.id));
     if(!nuevos.length){ toast('No hay empleados nuevos de este centro en Personal'); return; }
     const T=temporadaDe(centro), todo=['BODEGA','ESTRUCTURA'].includes(centro)||!T;
-    nuevos.forEach(e=>{ const id=crypto.randomUUID(); const dep=MAP_DEPTO[(e.departamento||'').toUpperCase().trim()]||(centro==='BODEGA'?'BODEGA':centro==='ESTRUCTURA'?'OFICINA':'SALA');
+    nuevos.forEach(e=>{ const id=crypto.randomUUID(); const dep=centro==='TIENDA'?'TIENDA':(MAP_DEPTO[(e.departamento||'').toUpperCase().trim()]||deptoDefecto(centro));
       D.plantilla.push({id,version_id:V.id,centro,departamento:dep,nombre:[e.nombre,e.apellidos].filter(Boolean).join(' ').trim(),puesto:e.departamento||null,nivel:4,bruto_manual:null,horas_semana:+e.horas_semana||(D.params.horas_semana||40),fecha_inicio:todo?null:T.ini,fecha_fin:todo?null:T.fin,cobra_horas:!todo,pct_extra:10,empleado_id:e.id,orden:plantillaDe(centro).length+1,notas:null,_dirty:true,_nuevo:true}); });
     markDirty('plantilla'); recalcCentros.add(centro); renderPersonal();
     toast(`${nuevos.length} empleados importados (nivel 4 por defecto, su jornada${todo?'':' y las fechas de la temporada'}). Revisa niveles, puestos y fechas, y guarda.`);
