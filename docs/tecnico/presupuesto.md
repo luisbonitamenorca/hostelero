@@ -127,3 +127,8 @@ detalle mensual de cada centro (antes el total iba al final).
 `SIN_COMPRAS_PCT` (Bodega, Producción, Estructura), donde las compras se editan a mano. Columnas: Cuenta · Real <año
 base> (pre_real_mes, vía `ensureReal`) · Total <ejercicio> · Coef · Base AA · meses. Las métricas y el pie («Otros gastos
 netos») suman solo los grupos que no son 6000/6001/6400/6420; nueva métrica «Real <año base>» con % vs real.
+
+## v4.3 — Otros gastos: sin personal ni mercado interno; total solo cuentas 6 (28-12-2026)
+`renderGastos` oculta también los grupos 6400/6420 y las cuentas de tipo MERCADO INTERNO. El total «Otros gastos»
+(métricas y pie) suma solo cuentas 6 fuera de 6000/6001/6400/6420; los otros ingresos 7 se muestran pero no se restan
+(Luis: restarlos metía los ingresos internos y desvirtuaba el análisis).

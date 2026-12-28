@@ -81,3 +81,6 @@ todos los centros; debajo, el detalle mensual de cada centro.
 En «Otros gastos» ya no aparecen las compras (se gestionan en su pestaña; en Bodega, Producción y Estructura sí, porque
 se ponen a mano). A la izquierda de cada cuenta ves el real del año anterior y el total previsto; los totales de
 arriba suman solo los otros gastos, sin compras ni personal.
+
+Los salarios tampoco aparecen ya en «Otros gastos» (están en Personal) y el total suma solo las cuentas de gasto; los
+otros ingresos se ven pero no se restan.
