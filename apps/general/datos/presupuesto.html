@@ -196,7 +196,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v5.3</div>
+      <div class="side-version">Presupuesto · v5.4</div>
     </div>
   </aside>
 
@@ -1231,12 +1231,14 @@ async function ensureNominas(){
   const yb=V.base_ejercicio||(V.ejercicio-1); if(NOM&&NOM.ejercicio===yb) return NOM;
   try{ const rows=await sbAll(`nominas?anio=eq.${yb}&select=canal,depto,mes,coste_total,coste_ss,concepto,dni`); NOM={ejercicio:yb,data:{}}; const per={};
     rows.forEach(r=>{ const c=(r.canal||'').toUpperCase().trim(); if(!c) return; const d=(NOM.data[c] ||= NOM_VACIO()); const m=+r.mes, ct=+r.coste_total||0; d.coste[m]+=ct; d.ss[m]+=(+r.coste_ss||0); if((r.concepto||'').toLowerCase().startsWith('finiq')) d.fin[m]+=ct;
-      const dep=(r.depto||'').toUpperCase().replace(c,'').trim()||'SIN DEPTO'; (d.depto[dep] ||= Array(13).fill(0))[m]+=ct; ((per[c] ||= {})[m] ||= new Set()).add(r.dni||r.nombre); });
+      const dep=deptoNormal(r.depto,c); (d.depto[dep] ||= Array(13).fill(0))[m]+=ct; ((per[c] ||= {})[m] ||= new Set()).add(r.dni||r.nombre); });
     Object.keys(per).forEach(c=>Object.keys(per[c]).forEach(m=>{ NOM.data[c].personas[+m]=per[c][m].size; }));
   }catch(e){ console.warn('sin nóminas',e); NOM={ejercicio:yb,data:{}}; }
   return NOM;
 }
 function nomDe(c){ return (NOM&&NOM.data[c])||NOM_VACIO(); }
+// Departamento de Ratios («BINIFADET COCINA», «TAMARINDOS BAR SALA», «PRODUCCION»…) → departamento del presupuesto (pre_departamentos)
+function deptoNormal(depto,c){ const t=(depto||'').toUpperCase(); const hit=['RECEPCION','SALA','COCINA','PICA','CAMPO','BODEGA','LOGISTICA','OFICINA','TIENDA'].find(d=>t.includes(d)); if(hit) return hit; if(t.includes('PRODUCCION')) return 'COCINA'; return deptoDefecto(c); }
 // Presupuesto Personal 2 de un centro: por mes, % base, % objetivo, importe (y si es fijo)
 function per2EsFijo(c){ const v=D.params[`personal2_fijo_${c}`]; return v!=null ? +v===1 : CENTROS_FIJOS.includes(c); }
 function setPer2Fijo(on){ D.params[`personal2_fijo_${centro}`]=on?1:0; markDirty('params'); recalcCentros.add(centro); renderPersonal(); }
@@ -1469,7 +1471,8 @@ function filasGastosDerivadas(c){
   Object.keys(K.cuenta).forEach(cta=>push(cta,K.cuenta[cta],cta.startsWith('6000001')||cta.startsWith('6000002')?(cta.endsWith('01')?'interno':'compras'):'compras'));
   const VI=ventasInternas(); if(VI[c]) Object.keys(VI[c]).forEach(cta=>push(cta,VI[c][cta],'interno'));
   push('640000000',P.salarios,'personal'); push('640000001',P.finiq,'personal'); push('642000000',P.ss,'personal');
-  const ssp=(D.params.ss_pct||0)/100, nom=[]; Object.keys(P.depto).forEach(d=>{ for(let m=1;m<=12;m++){ if(!P.depto[d][m]) continue; nom.push({version_id:vid,centro:c,departamento:d,mes:m,importe:r2(P.depto[d][m]*(1+ssp))}); } });
+  const ssp=(D.params.ss_pct||0)/100, nomMap={}; Object.keys(P.depto).forEach(d=>{ const dd=DEPTOS.includes(d)?d:deptoNormal(d,c); for(let m=1;m<=12;m++){ if(!P.depto[d][m]) continue; nomMap[dd+'|'+m]=(nomMap[dd+'|'+m]||0)+P.depto[d][m]*(1+ssp); } });
+  const nom=Object.keys(nomMap).map(k=>{ const [departamento,m]=k.split('|'); return {version_id:vid,centro:c,departamento,mes:+m,importe:r2(nomMap[k])}; });
   return {rows, nom};
 }
 

@@ -188,3 +188,9 @@ Columna `fijo` en pre_plantilla y pre_cargos (migración 20261228170000, aplicad
 cubren todo el ejercicio). Método 1: finiquito solo si `!fijo` y la fecha de fin cae dentro del año (ahora también el
 31-12). Método 3: los cargos fijos no generan finiquito al bajar la cantidad. Columna «Contrato» (Fijo / Fijo disc.)
 en ambas tablas; los puestos y cargos nuevos nacen fijos cuando van todo el año o en un centro fijo.
+
+## v5.4 — Guardar con método 2: departamentos normalizados (28-12-2026)
+`pre_nominas.departamento` tiene FK a pre_departamentos y los departamentos de la tabla `nominas` de Ratios vienen
+como «BINIFADET COCINA», «PRODUCCION»… `deptoNormal(depto, centro)` los traduce (PRODUCCION → COCINA; si no hay
+coincidencia, `deptoDefecto`) al leer las nóminas, y `filasGastosDerivadas` agrupa por departamento válido antes de
+escribir pre_nominas.
