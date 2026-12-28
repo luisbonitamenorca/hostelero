@@ -196,7 +196,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v4.1</div>
+      <div class="side-version">Presupuesto · v4.2</div>
     </div>
   </aside>
 
@@ -1262,30 +1262,37 @@ async function renderGastos(){
   const G=gastosDe(centro), K=calcCompras(centro), P=calcPersonal(centro), VI=ventasInternas();
   const derivadas={}; Object.keys(K.cuenta).forEach(cta=>derivadas[cta]={arr:K.cuenta[cta],origen:'compras'}); if(VI[centro]) Object.keys(VI[centro]).forEach(cta=>derivadas[cta]={arr:VI[centro][cta],origen:'interno'});
   if(plantillaDe(centro).length){ derivadas['640000000']={arr:P.salarios,origen:'personal'}; derivadas['640000001']={arr:P.finiq,origen:'personal'}; derivadas['642000000']={arr:P.ss,origen:'personal'}; }
-  const ctas=[...new Set([...Object.keys(G),...Object.keys(derivadas),...Object.keys(BASEG.data[centro]||{})])].filter(cta=>!CTAS_VENTA().has(cta)).sort();
-  // métricas
-  const tot=Array(13).fill(0), totBase=Array(13).fill(0); let nMan=0;
-  ctas.forEach(cta=>{ const d=derivadas[cta]; for(let m=1;m<=12;m++){ const man=G[cta]?.[m]?.manual; const v=man?G[cta][m].importe:(d?d.arr[m]:(G[cta]?.[m]?.importe||0)); if(man) nMan++; const s=cta.startsWith('7')?-1:1; tot[m]+=s*v; totBase[m]+=s*baseGasto(centro,cta)[m]; } });
+  // Las compras (600*) se calculan en la pestaña Compras y no se muestran aquí, salvo en los centros sin % de compras (Bodega, Producción…), donde se editan a mano.
+  const conCompras=SIN_COMPRAS_PCT.includes(centro);
+  const ctas=[...new Set([...Object.keys(G),...Object.keys(derivadas),...Object.keys(BASEG.data[centro]||{})])].filter(cta=>!CTAS_VENTA().has(cta)&&(conCompras||!['6000','6001'].includes(cuentaInfo(cta).grupo))).sort();
+  const esOtro=cta=>!['6000','6001','6400','6420'].includes(cuentaInfo(cta).grupo);   // «otros gastos»: sin compras (grupo 6000, abonos y rappels incluidos) ni personal
+  await ensureReal(); const RD=(REALM&&REALM.data[centro])||{}; const yb=V.base_ejercicio||(V.ejercicio-1);
+  const realDe=cta=>RD[cta]?RD[cta].reduce((a,b)=>a+b,0):0;
+  // métricas (solo otros gastos)
+  const tot=Array(13).fill(0), totBase=Array(13).fill(0); let nMan=0, TR=0;
+  ctas.forEach(cta=>{ const d=derivadas[cta]; for(let m=1;m<=12;m++){ const man=G[cta]?.[m]?.manual; if(man) nMan++; if(!esOtro(cta)) continue; const v=man?G[cta][m].importe:(d?d.arr[m]:(G[cta]?.[m]?.importe||0)); const s=cta.startsWith('7')?-1:1; tot[m]+=s*v; totBase[m]+=s*baseGasto(centro,cta)[m]; } if(esOtro(cta)) TR+=(cta.startsWith('7')?-1:1)*realDe(cta); });
   const T=tot.reduce((a,b)=>a+b,0), TB=totBase.reduce((a,b)=>a+b,0), tv=totalAnio(centro);
   document.getElementById('gas-metrics').innerHTML=`
-    <div class="metric"><div class="m-label">Gastos netos ${V.ejercicio}</div><div class="m-value">${fmt(T)} €</div><div class="m-delta neu">gastos 6 menos otros ingresos 7</div></div>
+    <div class="metric"><div class="m-label">Otros gastos netos ${V.ejercicio}</div><div class="m-value">${fmt(T)} €</div><div class="m-delta neu">sin compras ni personal · gastos 6 menos otros ingresos 7</div></div>
+    <div class="metric"><div class="m-label">Real ${yb}</div><div class="m-value">${fmt(TR)} €</div><div class="m-delta ${TR?(T>=TR?'neg':'pos'):'neu'}">${TR?((T-TR)/TR*100).toFixed(1)+'% vs real':'sin real'}</div></div>
     <div class="metric"><div class="m-label">Base año anterior</div><div class="m-value">${fmt(TB)} €</div><div class="m-delta ${TB?(T>=TB?'neg':'pos'):'neu'}">${TB?((T-TB)/TB*100).toFixed(1)+'% vs base':'sin base'}</div></div>
     <div class="metric"><div class="m-label">% sobre ventas</div><div class="m-value">${tv?(T/tv*100).toFixed(1)+'%':'—'}</div><div class="m-delta neu">ventas ${fmt(tv)} €</div></div>
     <div class="metric"><div class="m-label">Celdas manuales</div><div class="m-value">${nMan}</div><div class="m-delta neu">no las toca el recálculo</div></div>
     <div class="metric"><div class="m-label">Origen de la base</div><div class="m-value" style="font-size:12px;line-height:1.4">${BASEG.origen.join('<br>')}</div></div>`;
   // tabla agrupada
-  let h=`<thead><tr><th>Cuenta</th><th>Coef</th><th>Base AA</th>${MS.map(m=>`<th>${m}</th>`).join('')}<th>Total</th></tr></thead><tbody>`;
+  let h=`<thead><tr><th>Cuenta</th><th title="Real ${yb} según Sumas y Saldos">Real ${yb}</th><th>Total ${V.ejercicio}</th><th>Coef</th><th>Base AA</th>${MS.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>`;
   const grupos={}; ctas.forEach(cta=>{ const gi=cuentaInfo(cta); (grupos[gi.grupo+' '+gi.grupo_desc] ||= []).push(cta); });
   Object.keys(grupos).sort().forEach(g=>{
-    const sub=Array(13).fill(0);
-    let filas=''; grupos[g].forEach(cta=>{ const gi=cuentaInfo(cta), d=derivadas[cta], b=baseGasto(centro,cta), bt=b.reduce((a,x)=>a+x,0); let t=0;
+    const sub=Array(13).fill(0); let subR=0;
+    let filas=''; grupos[g].forEach(cta=>{ subR+=realDe(cta); const gi=cuentaInfo(cta), d=derivadas[cta], b=baseGasto(centro,cta), bt=b.reduce((a,x)=>a+x,0); let t=0;
       const cells=MS.map((_,i)=>{ const m=i+1, cell=G[cta]?.[m], man=cell?.manual; const v=man?cell.importe:(d?d.arr[m]:(cell?.importe||0)); t+=v; sub[m]+=v;
         if(d&&!man) return `<td class="sub" title="${d.origen}" ondblclick="editGastoManual('${cta}',${m},${v})">${v?fmt(v):''}</td>`;
         return `<td class="edit"><input type="text" inputmode="decimal" class="${man?'manual':''}" style="width:78px" value="${v?fmt2(v):''}" title="${man?'manual · doble clic: volver a automático':'base '+fmt(b[m])+' × '+coefDe(centro,cta)}" onchange="setGasto('${cta}',${m},this.value)" ondblclick="autoGasto('${cta}',${m})" onfocus="this.select()"></td>`; }).join('');
-      filas+=`<tr><td><b>${cta}</b> <span class="sub">${gi.descripcion}</span>${d?` <span class="chip">${d.origen}</span>`:''}</td><td class="edit">${d?'':`<input type="number" step="0.01" style="width:58px" value="${coefDe(centro,cta)}" onchange="setCoef('${cta}',this.value)">`}</td><td class="sub">${bt?fmt(bt):''}</td>${cells}<td class="acc">${fmt(t)}</td></tr>`; });
-    h+=`<tr class="r-total"><td colspan="3">${g}</td>${sub.slice(1).map(v=>`<td>${v?fmt(v):''}</td>`).join('')}<td>${fmt(sub.reduce((a,b)=>a+b,0))}</td></tr>`+filas;
+      const rv=realDe(cta);
+      filas+=`<tr><td><b>${cta}</b> <span class="sub">${gi.descripcion}</span>${d?` <span class="chip">${d.origen}</span>`:''}</td><td class="sub">${rv?fmt(rv):''}</td><td class="acc">${fmt(t)}</td><td class="edit">${d?'':`<input type="number" step="0.01" style="width:58px" value="${coefDe(centro,cta)}" onchange="setCoef('${cta}',this.value)">`}</td><td class="sub">${bt?fmt(bt):''}</td>${cells}</tr>`; });
+    h+=`<tr class="r-total"><td>${g}</td><td>${subR?fmt(subR):''}</td><td>${fmt(sub.reduce((a,b)=>a+b,0))}</td><td colspan="2"></td>${sub.slice(1).map(v=>`<td>${v?fmt(v):''}</td>`).join('')}</tr>`+filas;
   });
-  h+=`</tbody><tfoot><tr class="r-total"><td colspan="2">Gastos netos</td><td>${fmt(TB)}</td>${tot.slice(1).map(v=>`<td>${fmt(v)}</td>`).join('')}<td>${fmt(T)}</td></tr></tfoot>`;
+  h+=`</tbody><tfoot><tr class="r-total"><td>Otros gastos netos <span class="sub">(sin compras ni personal)</span></td><td>${fmt(TR)}</td><td>${fmt(T)}</td><td></td><td>${fmt(TB)}</td>${tot.slice(1).map(v=>`<td>${fmt(v)}</td>`).join('')}</tr></tfoot>`;
   document.getElementById('tbl-gastos').innerHTML=h;
   document.getElementById('sel-add-cta').innerHTML=cuentas.filter(x=>!ctas.includes(x.cuenta)&&!CTAS_VENTA().has(x.cuenta)).map(x=>`<option value="${x.cuenta}">${x.cuenta} ${x.descripcion}</option>`).join('');
 }

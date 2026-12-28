@@ -77,3 +77,7 @@ tres cuentas y el ratio sobre ventas de cada mes comparado con el real del año 
 
 En «Resumen ingresos» verás arriba el cuadro por centro (total del año y peso de cada uno) y el cuadro por meses de
 todos los centros; debajo, el detalle mensual de cada centro.
+
+En «Otros gastos» ya no aparecen las compras (se gestionan en su pestaña; en Bodega, Producción y Estructura sí, porque
+se ponen a mano). A la izquierda de cada cuenta ves el real del año anterior y el total previsto; los totales de
+arriba suman solo los otros gastos, sin compras ni personal.

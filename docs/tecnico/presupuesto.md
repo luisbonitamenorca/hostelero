@@ -121,3 +121,9 @@ proporcional dentro del mes (20 de 40 = mitad, 10 de 40 = última semana); meses
 `renderResumenIngresos` pinta primero «Resumen por centro» (total del año de cada centro: días y ventas base, días y
 presupuesto, diferencia, % y peso sobre el total), después «Resumen por meses · todos los centros» y al final el
 detalle mensual de cada centro (antes el total iba al final).
+
+## v4.2 — Otros gastos sin compras, con Real y Total a la izquierda (28-12-2026)
+`renderGastos`: se ocultan los grupos 6000 y 6001 (compras, abonos y rappels incluidos) salvo en los centros de
+`SIN_COMPRAS_PCT` (Bodega, Producción, Estructura), donde las compras se editan a mano. Columnas: Cuenta · Real <año
+base> (pre_real_mes, vía `ensureReal`) · Total <ejercicio> · Coef · Base AA · meses. Las métricas y el pie («Otros gastos
+netos») suman solo los grupos que no son 6000/6001/6400/6420; nueva métrica «Real <año base>» con % vs real.
