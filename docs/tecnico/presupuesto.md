@@ -182,3 +182,9 @@ métodos + real, y detalle del elegido) · Reparto semanal · Personas por depar
 `pre_departamentos` incluye TIENDA (orden 9); `DEPTOS` también. `deptoDefecto(c)` da el departamento por defecto al
 crear puestos o cargos (Tienda → TIENDA). La plantilla de Tienda se pasó de RECEPCION/SALA a TIENDA y pre_nominas se
 reagrupó.
+
+## v5.3 — Contrato fijo / fijo discontinuo (28-12-2026)
+Columna `fijo` en pre_plantilla y pre_cargos (migración 20261228170000, aplicada; rellenada a true en los puestos que
+cubren todo el ejercicio). Método 1: finiquito solo si `!fijo` y la fecha de fin cae dentro del año (ahora también el
+31-12). Método 3: los cargos fijos no generan finiquito al bajar la cantidad. Columna «Contrato» (Fijo / Fijo disc.)
+en ambas tablas; los puestos y cargos nuevos nacen fijos cuando van todo el año o en un centro fijo.

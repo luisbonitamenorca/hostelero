@@ -105,3 +105,6 @@ cargos tipo en filas y periodos en columnas, con la cantidad de personas en cada
 fechas y «Periodos según pauta» propone uno por mes de apertura. «Resumen mensual» muestra los tres métodos a la vez
 frente al real, para comparar antes de elegir. El 1 de abril cambia el convenio: los niveles pasan a la tabla nueva y
 los brutos manuales suben lo mismo (3,5 %) salvo que escribas otro importe en la columna «Bruto desde abr».
+
+Cada puesto y cada cargo tiene un «Contrato»: **Fijo** (sin finiquito) o **Fijo disc.** (finiquito al terminar). Los
+que van todo el año están marcados como fijos.
