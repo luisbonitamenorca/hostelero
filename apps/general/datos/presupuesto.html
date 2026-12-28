@@ -196,7 +196,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v4.0</div>
+      <div class="side-version">Presupuesto · v4.1</div>
     </div>
   </aside>
 
@@ -895,9 +895,14 @@ function renderResumenIngresos(){
       h+=`<tr><td>${MESES[m-1]}</td><td class="sub">${conDias&&r.db[m]?r.db[m]:''}</td><td class="sub">${r.vb[m]?fmt(r.vb[m]):''}</td><td>${conDias&&r.dp[m]?r.dp[m]:''}</td><td class="acc">${r.vp[m]?fmt(r.vp[m]):''}</td><td>${(r.vb[m]||r.vp[m])?dif(r.vp[m],r.vb[m]):''}</td><td>${pct(r.vp[m],r.vb[m])}</td></tr>`; }
     h+=`</tbody><tfoot><tr class="r-total"><td>TOTAL</td><td>${conDias?r.db[0]:''}</td><td>${fmt(r.vb[0])}</td><td>${conDias?r.dp[0]:''}</td><td>${fmt(r.vp[0])}</td><td>${dif(r.vp[0],r.vb[0])}</td><td>${pct(r.vp[0],r.vb[0])}</td></tr></tfoot></table></div></div>`;
     return h; };
-  let h='';
-  centros.forEach(c=>{ const r=resumenCentro(c); ['db','vb','dp','vp'].forEach(k=>{ for(let m=0;m<=12;m++) G[k][m]+=r[k][m]; }); h+=bloque(c, c==='BODEGA'?'Sin pauta de apertura: los días son los días con venta (cualquier importe).':'', r); });
-  h+=bloque(`TOTAL ${centros.length} centros`,'Suma de los centros (Bodega incluye la venta interna a los propios centros). Los días son la suma de días-centro.',G);
+  // 1) resumen por centro (totales del año), 2) resumen por meses (todos los centros), 3) detalle mensual de cada centro
+  const R={}; centros.forEach(c=>{ R[c]=resumenCentro(c); ['db','vb','dp','vp'].forEach(k=>{ for(let m=0;m<=12;m++) G[k][m]+=R[c][k][m]; }); });
+  let h=`<div class="card" style="margin-bottom:12px"><div class="card-title">Resumen por centro · ${y}</div><div class="card-sub">Total del año de cada centro frente a su base ${yb}. Bodega incluye la venta interna a los propios centros.</div><div class="tbl-wrap" style="max-height:none"><table class="g"><thead><tr><th>Centro</th><th>Días ${yb}</th><th>Ventas ${yb}</th><th>Días ${y}</th><th>Presupuesto ${y}</th><th>Diferencia €</th><th>Dif. %</th><th>Peso</th></tr></thead><tbody>`;
+  centros.forEach(c=>{ const r=R[c]; h+=`<tr><td><b>${c}</b></td><td class="sub">${r.db[0]||''}</td><td class="sub">${fmt(r.vb[0])}</td><td>${r.dp[0]||''}</td><td class="acc">${fmt(r.vp[0])}</td><td>${dif(r.vp[0],r.vb[0])}</td><td>${pct(r.vp[0],r.vb[0])}</td><td class="sub">${G.vp[0]?(r.vp[0]/G.vp[0]*100).toFixed(1)+'%':''}</td></tr>`; });
+  h+=`</tbody><tfoot><tr class="r-total"><td>TOTAL ${centros.length} centros</td><td>${G.db[0]}</td><td>${fmt(G.vb[0])}</td><td>${G.dp[0]}</td><td>${fmt(G.vp[0])}</td><td>${dif(G.vp[0],G.vb[0])}</td><td>${pct(G.vp[0],G.vb[0])}</td><td></td></tr></tfoot></table></div></div>`;
+  h+=bloque(`Resumen por meses · todos los centros`,'Suma de los centros (Bodega incluye la venta interna a los propios centros). Los días son la suma de días-centro.',G);
+  h+=`<div class="card-sub" style="margin:4px 0 8px">Detalle mensual por centro</div>`;
+  centros.forEach(c=>{ h+=bloque(c, c==='BODEGA'?'Sin pauta de apertura: los días son los días con venta (cualquier importe).':'', R[c]); });
   document.getElementById('res-ing-bloques').innerHTML=h;
   const d=G.vp[0]-G.vb[0];
   document.getElementById('res-ing-metrics').innerHTML=`

@@ -74,3 +74,6 @@ fecha de inicio y fin, si cobra horas y el %. El módulo calcula el coste por d�
 finiquito (si el contrato acaba dentro del año) y la Seguridad Social. «+ Puesto» crea una fila con las fechas de la
 temporada del centro; ⧉ duplica una fila. En «Resumen mensual» ves el coste por departamento, personas y horas, las
 tres cuentas y el ratio sobre ventas de cada mes comparado con el real del año anterior.
+
+En «Resumen ingresos» verás arriba el cuadro por centro (total del año y peso de cada uno) y el cuadro por meses de
+todos los centros; debajo, el detalle mensual de cada centro.

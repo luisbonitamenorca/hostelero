@@ -116,3 +116,8 @@ una fila por tramo; jornada = horas más habituales del tramo; primer/último me
 proporcional dentro del mes (20 de 40 = mitad, 10 de 40 = última semana); meses intermedios distintos quedan en
 `notas`; nivel según el bruto cuando coincide con el convenio, si no `bruto_manual`; cobra_horas = temporada y bruto
 < 3.000. 136 filas en los 8 centros. Las 204 filas manuales de 640/642 (real 2026) se borraron: la plantilla manda.
+
+## v4.1 — Resumen de ingresos: por centro y por meses al inicio (28-12-2026)
+`renderResumenIngresos` pinta primero «Resumen por centro» (total del año de cada centro: días y ventas base, días y
+presupuesto, diferencia, % y peso sobre el total), después «Resumen por meses · todos los centros» y al final el
+detalle mensual de cada centro (antes el total iba al final).
