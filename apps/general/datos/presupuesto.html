@@ -196,7 +196,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v4.4</div>
+      <div class="side-version">Presupuesto · v4.5</div>
     </div>
   </aside>
 
@@ -336,6 +336,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
       <div class="seg" id="seg-per">
         <button class="active" onclick="setSubPer('plantilla',this)">Plantilla</button>
         <button onclick="setSubPer('resumen',this)">Resumen mensual</button>
+        <button onclick="setSubPer('personas',this)">Personas por departamento</button>
       </div>
       <div style="flex:1"></div>
       <button class="btn" onclick="addEmpleado()">+ Puesto</button>
@@ -371,6 +372,18 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
         <div class="card-title">Coste de personal por mes · <span id="per-centro3"></span></div>
         <div class="card-sub">Bruto por departamento (lo que alimenta la hoja de nóminas de Ratios, con SS incluida), las cuentas 640000000 salarios, 640000001 finiquitos y 642000000 Seguridad Social que van al PyG, y el <b>ratio mensual sobre ventas</b> comparado con el real del año base.</div>
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per-resumen"></table></div>
+      </div>
+    </div>
+    <div id="per-personas" style="display:none">
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-title">Personas por departamento y mes · <span id="per-centro4"></span></div>
+        <div class="card-sub">Cuenta cada puesto en los meses en que trabaja algún día. Entre paréntesis, los <b>equivalentes a jornada completa</b> (días trabajados × jornada/40 ÷ días del mes), que descuentan medias jornadas y meses parciales.</div>
+        <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per-personas"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Personas por departamento y mes · todos los centros</div>
+        <div class="card-sub">Suma de los puestos de todos los centros; una misma persona que figure en dos centros cuenta dos veces.</div>
+        <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per-personas-todos"></table></div>
       </div>
     </div>
   </section>
@@ -596,7 +609,7 @@ let tabActual='ingresos';
 function irResumenIngresos(btn){ showTab('ingresos',btn); setSub('resumen',document.querySelector('#seg-ing button:last-child')); }
 function showTab(id,btn){ tabActual=id; document.querySelectorAll('.section').forEach(s=>s.classList.remove('active')); document.getElementById('sec-'+id).classList.add('active'); document.querySelectorAll('.side-nav .tab').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); renderTab(); }
 function renderTab(){ if(!D) return; if(tabActual==='ingresos') renderIngresos(); if(tabActual==='compras') renderCompras(); if(tabActual==='personal') renderPersonal(); if(tabActual==='gastos') renderGastos(); if(tabActual==='resumen') renderResumen(); if(tabActual==='ajustes') renderAjustes(); }
-function setSubPer(s,btn){ subPer=s; document.querySelectorAll('#seg-per button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); ['plantilla','horas','resumen'].forEach(k=>document.getElementById('per-'+k).style.display=(k===s?'':'none')); renderPersonal(); }
+function setSubPer(s,btn){ subPer=s; document.querySelectorAll('#seg-per button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); ['plantilla','horas','resumen','personas'].forEach(k=>document.getElementById('per-'+k).style.display=(k===s?'':'none')); renderPersonal(); }
 function setSub(s,btn){ sub=s; document.querySelectorAll('#seg-ing button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); ['diario','pauta','param','anual','resumen'].forEach(k=>document.getElementById('sub-'+k).style.display=(k===s?'':'none')); renderIngresos(); }
 function cerrarModal(id){ document.getElementById(id).classList.remove('open'); }
 
@@ -1056,7 +1069,7 @@ function calcPersonal(c){
   return out;
 }
 function renderPersonal(){
-  ['per-centro','per-centro2','per-centro3'].forEach(id=>document.getElementById(id).textContent=centro);
+  ['per-centro','per-centro2','per-centro3','per-centro4'].forEach(id=>document.getElementById(id).textContent=centro);
   const K=calcPersonal(centro), pl=plantillaDe(centro);
   const ts=K.salarios.reduce((a,b)=>a+b,0), tf=K.finiq.reduce((a,b)=>a+b,0), tss=K.ss.reduce((a,b)=>a+b,0), tv=totalAnio(centro);
   document.getElementById('per-metrics').innerHTML = `
@@ -1066,6 +1079,7 @@ function renderPersonal(){
     <div class="metric"><div class="m-label">Seguridad Social (642)</div><div class="m-value">${fmt(tss)} €</div><div class="m-delta neu">${D.params.ss_pct}% sobre bruto</div></div>
     <div class="metric"><div class="m-label">Coste total</div><div class="m-value">${fmt(ts+tf+tss)} €</div><div class="m-delta ${tv?'neu':'neu'}">${tv?((ts+tf+tss)/tv*100).toFixed(1)+'% de las ventas':'sin ventas'}</div></div>`;
   if(subPer==='plantilla') renderPlantilla(K,pl);
+  if(subPer==='personas') renderPerPersonas();
   if(subPer==='resumen'){ if(REALM&&REALM.ejercicio===(V.base_ejercicio||V.ejercicio-1)) renderPerResumen(K); else ensureReal().then(()=>renderPerResumen(calcPersonal(centro))); }
 }
 const DEPTOS=['RECEPCION','SALA','COCINA','PICA','CAMPO','BODEGA','LOGISTICA','OFICINA'];
@@ -1107,7 +1121,7 @@ function setEmp(id,k,v){ const p=D.plantilla.find(x=>x.id===id); if(!p) return;
   p._dirty=true; markDirty('plantilla'); recalcCentros.add(centro); renderPersonal(); }
 function addEmpleado(){ const id=crypto.randomUUID(), T=temporadaDe(centro), todo=['BODEGA','ESTRUCTURA'].includes(centro)||!T;
   D.plantilla.push({id,version_id:V.id,centro,departamento:centro==='BODEGA'?'BODEGA':centro==='ESTRUCTURA'?'OFICINA':centro==='PRODUCCION'?'COCINA':'SALA',nombre:'Nuevo',puesto:'',nivel:4,bruto_manual:null,horas_semana:D.params.horas_semana||40,fecha_inicio:todo?null:T.ini,fecha_fin:todo?null:T.fin,cobra_horas:!todo,pct_extra:10,empleado_id:null,orden:plantillaDe(centro).length+1,notas:null,_dirty:true,_nuevo:true});
-  markDirty('plantilla'); recalcCentros.add(centro); subPer='plantilla'; document.querySelectorAll('#seg-per button').forEach((b,i)=>b.classList.toggle('active',i===0)); ['plantilla','horas','resumen'].forEach(k=>document.getElementById('per-'+k).style.display=(k==='plantilla'?'':'none')); renderPersonal(); }
+  markDirty('plantilla'); recalcCentros.add(centro); subPer='plantilla'; document.querySelectorAll('#seg-per button').forEach((b,i)=>b.classList.toggle('active',i===0)); ['plantilla','horas','resumen','personas'].forEach(k=>document.getElementById('per-'+k).style.display=(k==='plantilla'?'':'none')); renderPersonal(); }
 function dupEmp(id){ const p=D.plantilla.find(x=>x.id===id); if(!p) return; const n={...p,id:crypto.randomUUID(),nombre:p.puesto||p.nombre,empleado_id:null,orden:(p.orden||0)+1,_dirty:true,_nuevo:true}; delete n._horasDirty; D.plantilla.splice(D.plantilla.indexOf(p)+1,0,n); markDirty('plantilla'); recalcCentros.add(centro); renderPersonal(); }
 function delEmp(id){ const p=D.plantilla.find(x=>x.id===id); if(!p) return; if(!confirm(`¿Quitar a ${p.nombre} de la plantilla prevista?`)) return; if(p._nuevo) D.plantilla=D.plantilla.filter(x=>x.id!==id); else delPlantilla.add(id); markDirty('plantilla'); recalcCentros.add(centro); renderPersonal(); }
 function renderHoras(K,pl){
@@ -1132,6 +1146,29 @@ function rellenarSegunPauta(){
   const abre={}; SEM.forEach(w=>{ let any=false; for(let i=0;i<7;i++){ const f=addDays(w.lunes,i); if(f.slice(0,4)===String(V.ejercicio) && abierto(centro,f) && ((D.dia[centro]||{})[f]?.importe||0)>0) any=true; } abre[w.n]=any; });
   plantillaDe(centro).filter(p=>who==='*'||p.id===who).forEach(p=>{ SEM.forEach(w=>{ (D.horas[p.id] ||= {})[w.n]=abre[w.n]?h:0; }); p._horasDirty=true; });
   markDirty('plantilla'); recalcCentros.add(centro); renderPersonal(); toast('Horas puestas en las semanas con venta prevista');
+}
+// Personas y equivalentes a jornada completa por departamento y mes: {depto:{n:[13], fte:[13]}}
+function personasDe(c){
+  const hs=D.params.horas_semana||40, y=V.ejercicio, out={};
+  plantillaDe(c).forEach(p=>{ const R=rangoEmp(p); if(!R) return; const jor=+p.horas_semana||hs, dias=Array(13).fill(0);
+    for(let f=R.ini; f<=R.fin; f=sumaDia(f,1)) dias[+f.slice(5,7)]++;
+    const d=(out[p.departamento||'SIN DEPTO'] ||= {n:Array(13).fill(0), fte:Array(13).fill(0)});
+    for(let m=1;m<=12;m++){ if(!dias[m]) continue; d.n[m]++; d.fte[m]+=dias[m]/new Date(y,m,0).getDate()*(jor/hs); } });
+  return out;
+}
+function tablaPersonas(P){
+  const deptos=Object.keys(P).sort((a,b)=>DEPTOS.indexOf(a)-DEPTOS.indexOf(b)), tn=Array(13).fill(0), tf=Array(13).fill(0);
+  const f1=x=>x?x.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1}):'';
+  let h='<thead><tr><th>Departamento</th>'+MS.map(m=>`<th>${m}</th>`).join('')+'<th>Máx.</th><th>Media FTE</th></tr></thead><tbody>';
+  deptos.forEach(d=>{ const {n,fte}=P[d]; for(let m=1;m<=12;m++){ tn[m]+=n[m]; tf[m]+=fte[m]; }
+    h+=`<tr><td>${d}</td>${MS.map((_,i)=>`<td>${n[i+1]?`${n[i+1]} <span class="sub">(${f1(fte[i+1])})</span>`:''}</td>`).join('')}<td class="acc">${Math.max(0,...n.slice(1))}</td><td class="sub">${f1(fte.slice(1).reduce((a,b)=>a+b,0)/12)}</td></tr>`; });
+  h+=`</tbody><tfoot><tr class="r-total"><td>TOTAL</td>${MS.map((_,i)=>`<td>${tn[i+1]?`${tn[i+1]} <span class="sub">(${f1(tf[i+1])})</span>`:''}</td>`).join('')}<td>${Math.max(0,...tn.slice(1))}</td><td>${f1(tf.slice(1).reduce((a,b)=>a+b,0)/12)}</td></tr></tfoot>`;
+  return h;
+}
+function renderPerPersonas(){
+  document.getElementById('tbl-per-personas').innerHTML=tablaPersonas(personasDe(centro));
+  const T={}; CENTROS.forEach(c=>{ const P=personasDe(c); Object.keys(P).forEach(d=>{ const t=(T[d] ||= {n:Array(13).fill(0), fte:Array(13).fill(0)}); for(let m=1;m<=12;m++){ t.n[m]+=P[d].n[m]; t.fte[m]+=P[d].fte[m]; } }); });
+  document.getElementById('tbl-per-personas-todos').innerHTML=tablaPersonas(T);
 }
 function renderPerResumen(K){
   const yb=V.base_ejercicio||(V.ejercicio-1), RD=(REALM&&REALM.data[centro])||{}, sum=a=>a.reduce((x,y)=>x+y,0);

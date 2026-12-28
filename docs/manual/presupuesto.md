@@ -84,3 +84,6 @@ arriba suman solo los otros gastos, sin compras ni personal.
 
 Los salarios tampoco aparecen ya en «Otros gastos» (están en Personal) y el total suma solo las cuentas de gasto; los
 otros ingresos se ven pero no se restan.
+
+En Personal hay una tercera pestaña, «Personas por departamento»: cuántos puestos hay cada mes en cada departamento,
+con los equivalentes a jornada completa entre paréntesis, para el centro elegido y para todos los centros juntos.

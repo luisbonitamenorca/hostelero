@@ -137,3 +137,8 @@ netos») suman solo los grupos que no son 6000/6001/6400/6420; nueva métrica «
 Los `input type=date` disparan `change` por cada tramo tecleado y `setEmp` redibujaba la tabla a mitad, con lo que
 se perdía el foco y el año se quedaba en «0020». Ahora `setFechaEmp` actualiza el modelo solo con fechas completas
 (año ≥ 2000) sin redibujar, y la tabla se repinta al salir del campo (`blur`). Vaciar el campo borra la fecha.
+
+## v4.5 — Personal: pestaña «Personas por departamento» (28-12-2026)
+Sub-pestaña `per-personas` con dos cuadros (centro actual y todos los centros): `personasDe(c)` recorre la plantilla y,
+por departamento y mes, cuenta los puestos con algún día trabajado (n) y los equivalentes a jornada completa
+(fte = días trabajados / días del mes × jornada/40). `tablaPersonas` pinta «n (fte)», máximo anual y media FTE.
