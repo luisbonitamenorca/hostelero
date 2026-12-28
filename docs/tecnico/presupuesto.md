@@ -132,3 +132,8 @@ netos») suman solo los grupos que no son 6000/6001/6400/6420; nueva métrica «
 `renderGastos` oculta también los grupos 6400/6420 y las cuentas de tipo MERCADO INTERNO. El total «Otros gastos»
 (métricas y pie) suma solo cuentas 6 fuera de 6000/6001/6400/6420; los otros ingresos 7 se muestran pero no se restan
 (Luis: restarlos metía los ingresos internos y desvirtuaba el análisis).
+
+## v4.4 — Personal: fechas de inicio/fin editables a mano (28-12-2026)
+Los `input type=date` disparan `change` por cada tramo tecleado y `setEmp` redibujaba la tabla a mitad, con lo que
+se perdía el foco y el año se quedaba en «0020». Ahora `setFechaEmp` actualiza el modelo solo con fechas completas
+(año ≥ 2000) sin redibujar, y la tabla se repinta al salir del campo (`blur`). Vaciar el campo borra la fecha.

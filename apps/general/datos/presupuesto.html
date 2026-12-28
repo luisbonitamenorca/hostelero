@@ -196,7 +196,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v4.3</div>
+      <div class="side-version">Presupuesto · v4.4</div>
     </div>
   </aside>
 
@@ -1086,8 +1086,8 @@ function renderPlantilla(K,pl){
       <td class="sub">${p.nivel?fmt(brutoConvenio(p.nivel,ini)):''}</td>
       <td class="edit"><input type="number" step="10" style="width:70px" value="${p.bruto_manual??''}" placeholder="conv." onchange="setEmp('${p.id}','bruto_manual',this.value)"></td>
       <td class="edit"><input type="number" step="1" min="1" max="60" style="width:46px" value="${p.horas_semana??40}" onchange="setEmp('${p.id}','horas_semana',this.value)"></td>
-      <td class="edit"><input type="date" class="inp" style="height:26px;width:125px" value="${p.fecha_inicio||''}" title="Vacío = 1 de enero" onchange="setEmp('${p.id}','fecha_inicio',this.value)"></td>
-      <td class="edit"><input type="date" class="inp" style="height:26px;width:125px" value="${p.fecha_fin||''}" title="Vacío = todo el año, sin finiquito" onchange="setEmp('${p.id}','fecha_fin',this.value)"></td>
+      <td class="edit"><input type="date" class="inp" style="height:26px;width:125px" value="${p.fecha_inicio||''}" title="Vacío = 1 de enero" onchange="setFechaEmp('${p.id}','fecha_inicio',this)" onblur="setFechaEmp('${p.id}','fecha_inicio',this,true)"></td>
+      <td class="edit"><input type="date" class="inp" style="height:26px;width:125px" value="${p.fecha_fin||''}" title="Vacío = todo el año, sin finiquito" onchange="setFechaEmp('${p.id}','fecha_fin',this)" onblur="setFechaEmp('${p.id}','fecha_fin',this,true)"></td>
       <td class="edit" style="text-align:center"><input type="checkbox" ${p.cobra_horas!==false?'checked':''} onchange="setEmp('${p.id}','cobra_horas',this.checked)"></td>
       <td class="edit"><input type="number" step="1" style="width:46px" value="${p.pct_extra}" ${p.cobra_horas===false?'disabled':''} onchange="setEmp('${p.id}','pct_extra',this.value)"></td>
       <td>${k.dias||''}</td><td>${k.costeDia?fmt2(k.costeDia):''}</td><td class="acc">${fmt(k.anual)}</td><td>${k.fin?fmt(k.fin):''}</td><td class="sub">${fmt((k.anual+k.fin)*ssp)}</td><td class="acc">${fmt((k.anual+k.fin)*(1+ssp))}</td>
@@ -1096,6 +1096,11 @@ function renderPlantilla(K,pl){
   h+=`</tbody><tfoot><tr class="r-total"><td colspan="11">Total ${pl.length} puestos</td><td></td><td></td><td>${fmt(ts)}</td><td>${fmt(tf)}</td><td>${fmt(tss)}</td><td>${fmt(ts+tf+tss)}</td><td></td></tr></tfoot>`;
   document.getElementById('tbl-plantilla').innerHTML = pl.length ? h : '<tbody><tr><td class="sub">Sin plantilla en este centro. Usa <b>+ Puesto</b> o <b>Importar desde Personal</b>.</td></tr></tbody>';
 }
+// Fechas: el input type=date dispara change por cada tramo que se teclea (año «0002»…); solo aplicamos cuando la fecha es completa (año ≥ 2000) o al salir del campo.
+// Mientras se teclea no se redibuja la tabla (se perdía el foco); el modelo se actualiza con cada fecha completa y la tabla se repinta al salir del campo.
+function setFechaEmp(id,k,el,blur){ const p=D.plantilla.find(x=>x.id===id); if(!p) return; const v=el.value, completa=v && +v.slice(0,4)>=2000;
+  if(blur){ if(!v && p[k]) { p[k]=null; p._dirty=true; markDirty('plantilla'); recalcCentros.add(centro); } el.value=p[k]||''; renderPersonal(); return; }
+  if(!completa || v===p[k]) return; p[k]=v; p._dirty=true; markDirty('plantilla'); recalcCentros.add(centro); }
 function setEmp(id,k,v){ const p=D.plantilla.find(x=>x.id===id); if(!p) return;
   if(k==='nivel') p.nivel=v===''?null:+v; else if(k==='bruto_manual') p.bruto_manual=v===''?null:+v; else if(k==='pct_extra') p.pct_extra=+v||0; else if(k==='horas_semana') p.horas_semana=Math.max(1,+v||40);
   else if(k==='fecha_fin'||k==='fecha_inicio') p[k]=v||null; else if(k==='cobra_horas') p.cobra_horas=!!v; else p[k]=v;
