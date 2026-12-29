@@ -241,3 +241,17 @@ es irregular). Los días NO se han regenerado: lo decide Luis con «Generar día
 fechas se agrupan bajo un encabezado («Del 5 de mayo al 4 de julio: martes a jueves… / viernes a domingo…»); los
 tramos de cierre van en una línea «Cerrado». Botón «⬇ PDF para equipos» en la barra de Pautas (todos los centros con
 tramos) y «⬇ PDF» por centro. El cierre `</script>` dentro de la plantilla va escapado (`<\/script>`).
+
+## v6.2.1 — Página rota en producción (29-12-2026)
+`servirHtmlModulo` (lib/html-modulo.ts) inyectaba el vigilante de versión en el PRIMER `</body>` del fichero; la
+plantilla del PDF llevaba un `</body>` literal dentro del script y el `</script>` del vigilante cortaba el script
+principal (en local no pasa porque el servidor de pruebas no inyecta nada). Arreglo doble: la plantilla escapa
+`<\/body><\/html>` y el servidor inyecta en el ÚLTIMO `</body>`. Regla: dentro del script del módulo nunca escribir
+`</script>`, `</body>` ni `</html>` sin escapar.
+
+## Bodega: ventas 2027 = reales 2026 (29-12-2026)
+Al generar el calendario L–V de Bodega desde su tramo, recalcularCentro reabrió días y sumó base −364 a filas no
+manuales mientras las manuales ya traían esas ventas (total 872.829 €). Se dejaron los 365 días de 2027 con el
+importe real de 2026 del MISMO día del calendario (enero–octubre real; noviembre–diciembre del presupuesto 2026, como
+hace la base), marcados manual=true donde hay importe (126 días) para que la pauta no los ponga a 0. Total 628.769 €,
+mes a mes igual a 2026. pre_ingresos regenerado por familias.
