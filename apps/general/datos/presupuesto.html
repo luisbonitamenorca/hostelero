@@ -197,7 +197,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v6.4</div>
+      <div class="side-version">Presupuesto · v6.5</div>
     </div>
   </aside>
 
@@ -1599,6 +1599,8 @@ function filasGastosDerivadas(c){
 // ───────────────────────────── OTROS GASTOS ─────────────────────────────
 const normCanal = s => { const u=String(s||'').trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,''); return CANAL_SUMAS[u]||u; };
 const numES = v => { if(v==null||v==='') return 0; if(typeof v==='number') return v; const n=parseFloat(String(v).replace(/\./g,'').replace(',','.')); return isNaN(n)?parseFloat(v)||0:n; };
+// EBITDA = resultado + amortizaciones (68) + resultado financiero (66/76) + impuesto sobre beneficios (630)
+const fueraEbitda = cta => /^(68|66|76|630)/.test(cta);
 const cuentaInfo = c => cuentas.find(x=>x.cuenta===c) || { cuenta:c, descripcion:'', grupo:c.slice(0,4), grupo_desc:'OTROS', tipo:'NORMAL' };
 const CTAS_VENTA = () => new Set(familias.map(f=>f.cuenta_venta));
 // Cuentas que calculan otras pestañas (no se editan en Otros gastos)
@@ -1775,12 +1777,16 @@ async function renderResumen(){
   const ing=Object.keys(grupos).filter(g=>g.startsWith('7')).sort(), gas=Object.keys(grupos).filter(g=>g.startsWith('6')).sort();
   const tIng=Array(13).fill(0), tGas=Array(13).fill(0); ing.forEach(g=>{ const a=agg(grupos[g]); for(let m=1;m<=12;m++) tIng[m]+=a[m]; }); gas.forEach(g=>{ const a=agg(grupos[g]); for(let m=1;m<=12;m++) tGas[m]+=a[m]; });
   const res=Array(13).fill(0); for(let m=1;m<=12;m++) res[m]=tIng[m]-tGas[m];
+  const ctasFE=ctasRes.filter(fueraEbitda), gFE=agg(ctasFE.filter(c=>c[0]==='6')), iFE=agg(ctasFE.filter(c=>c[0]==='7'));
+  const ebitda=Array(13).fill(0); for(let m=1;m<=12;m++) ebitda[m]=res[m]+gFE[m]-iFE[m];
+  const hEb=H?(aggH(ctasFE.filter(c=>c[0]==='6'))-aggH(ctasFE.filter(c=>c[0]==='7'))):0;
   const ventas=agg(ctasRes.filter(cta=>cuentaInfo(cta).grupo==='7000')), compras=agg(ctasRes.filter(cta=>['6000','6001'].includes(cuentaInfo(cta).grupo))), personal=agg(ctasRes.filter(cta=>cuentaInfo(cta).grupo==='6400'));
   const hIng=H?ing.reduce((a,g)=>a+aggH(grupos[g]),0):null, hGas=H?gas.reduce((a,g)=>a+aggH(grupos[g]),0):null;
   document.getElementById('res-metrics').innerHTML=`
     <div class="metric"><div class="m-label">Ingresos</div><div class="m-value">${fmt(sum(tIng))} €</div><div class="m-delta neu">${H?'real '+yb+': '+fmt(hIng)+' €':''}</div></div>
     <div class="metric"><div class="m-label">Gastos</div><div class="m-value">${fmt(sum(tGas))} €</div><div class="m-delta neu">${H?'real '+yb+': '+fmt(hGas)+' €':''}</div></div>
     <div class="metric"><div class="m-label">Resultado</div><div class="m-value ${sum(res)>=0?'pos':'neg'}">${fmt(sum(res))} €</div><div class="m-delta neu">${sum(ventas)?(sum(res)/sum(ventas)*100).toFixed(1)+'% s/ventas':''}${H?' · real '+yb+': '+fmt(hIng-hGas)+' €':''}</div></div>
+    <div class="metric" title="Resultado antes de amortizaciones, intereses e impuesto sobre beneficios"><div class="m-label">EBITDA</div><div class="m-value ${sum(ebitda)>=0?'pos':'neg'}">${fmt(sum(ebitda))} €</div><div class="m-delta neu">${sum(ventas)?(sum(ebitda)/sum(ventas)*100).toFixed(1)+'% s/ventas':''}${H?' · real '+yb+': '+fmt(hIng-hGas+hEb)+' €':''}</div></div>
     <div class="metric"><div class="m-label">Ratio compras</div><div class="m-value">${sum(ventas)?(sum(compras)/sum(ventas)*100).toFixed(1)+'%':'—'}</div><div class="m-delta neu">${fmt(sum(compras))} €</div></div>
     <div class="metric"><div class="m-label">Ratio personal</div><div class="m-value">${sum(ventas)?(sum(personal)/sum(ventas)*100).toFixed(1)+'%':'—'}</div><div class="m-delta neu">${fmt(sum(personal))} €</div></div>`;
   if(todos&&resVista==='negocio'){ renderResumenNegocio(PC,H,yb); return; }
@@ -1798,9 +1804,13 @@ async function renderResumen(){
   h+=grupoRows(ing)+fila('<td><b>TOTAL INGRESOS</b></td>',tIng,'r-total','',hIng);
   h+=grupoRows(gas)+fila('<td><b>TOTAL GASTOS</b></td>',tGas,'r-total','',hGas);
   h+=fila('<td><b>RESULTADO</b></td>',res,'r-total',``,H?hIng-hGas:null);
-  h+=`<tr><td class="sub">% resultado s/ventas</td><td class="sub">${sum(ventas)?(sum(res)/sum(ventas)*100).toFixed(1)+'%':''}</td>${H?'<td></td><td></td>':''}${MS.map((_,i)=>`<td class="sub">${ventas[i+1]?(res[i+1]/ventas[i+1]*100).toFixed(1)+'%':''}</td>`).join('')}</tr>`;
-  h+=`<tr><td class="sub">% compras s/ventas</td><td class="sub">${sum(ventas)?(sum(compras)/sum(ventas)*100).toFixed(1)+'%':''}</td>${H?'<td></td><td></td>':''}${MS.map((_,i)=>`<td class="sub">${ventas[i+1]?(compras[i+1]/ventas[i+1]*100).toFixed(1)+'%':''}</td>`).join('')}</tr>`;
-  h+=`<tr><td class="sub">% personal s/ventas</td><td class="sub">${sum(ventas)?(sum(personal)/sum(ventas)*100).toFixed(1)+'%':''}</td>${H?'<td></td><td></td>':''}${MS.map((_,i)=>`<td class="sub">${ventas[i+1]?(personal[i+1]/ventas[i+1]*100).toFixed(1)+'%':''}</td>`).join('')}</tr>`;
+  const pctM=(n,d)=>d?(n/d*100).toFixed(1)+'%':'';
+  const pctRow=(label,n,cls='')=>`<tr class="${cls}"><td class="${cls?'':'sub'}">${label}</td><td class="${cls?'acc':'sub'}">${pctM(sum(n),sum(ventas))}</td>${H?'<td></td><td></td>':''}${MS.map((_,i)=>`<td class="${cls?'':'sub'}">${pctM(n[i+1],ventas[i+1])}</td>`).join('')}</tr>`;
+  h+=pctRow('% resultado s/ventas',res);
+  h+=fila('<td title="Resultado antes de amortizaciones (68), intereses (66/76) e impuesto sobre beneficios (630)"><b>EBITDA</b></td>',ebitda,'r-total',``,H?hIng-hGas+hEb:null);
+  h+=pctRow('% EBITDA s/ventas',ebitda);
+  h+=pctRow('<b>RATIO COMPRAS</b> <span class="sub">compras / ventas</span>',compras,'r-total');
+  h+=pctRow('<b>RATIO PERSONAL</b> <span class="sub">personal / ventas</span>',personal,'r-total');
   document.getElementById('tbl-resumen').innerHTML=h+'</tbody>';
 }
 // Resumen PyG global «por negocio»: centros en columnas (con su mercado interno) + columna de eliminación del interno; Total = Σ centros + eliminación.
@@ -1818,12 +1828,16 @@ function renderResumenNegocio(PC,H,yb){
   const grupoRows=lista=>lista.map(g=>{ const [gid,gd]=g.split('|'), open=resExp[g]; let h=fila(`<td style="cursor:pointer" onclick="resExp['${g}']=!resExp['${g}'];renderResumen()"><span class="chip">${open?'▾':'▸'}</span> <b>${gid}</b> ${gd}</td>`,row(grupos[g]),'r-grp'); if(open) grupos[g].sort().forEach(cta=>{ h+=fila(`<td class="sub">&nbsp;&nbsp;&nbsp;${cta} ${cuentaInfo(cta).descripcion}</td>`,row([cta]),''); }); return h; }).join('');
   const tI=ing.reduce((a,g)=>addR(a,row(grupos[g])),zero()), tG=gas.reduce((a,g)=>addR(a,row(grupos[g])),zero());
   const res={cs:tI.cs.map((v,i)=>v-tG.cs[i]),elim:tI.elim-tG.elim,tot:tI.tot-tG.tot,hv:H?tI.hv-tG.hv:null};
-  const L=[...ctas]; const ventas=row(L.filter(cta=>cuentaInfo(cta).grupo==='7000')), compras=row(L.filter(cta=>['6000','6001'].includes(cuentaInfo(cta).grupo))), personal=row(L.filter(cta=>cuentaInfo(cta).grupo==='6400'));
+  const L=[...ctas];
+  const gFE=row(L.filter(c=>fueraEbitda(c)&&c[0]==='6')), iFE=row(L.filter(c=>fueraEbitda(c)&&c[0]==='7'));
+  const ebitda={cs:res.cs.map((v,i)=>v+gFE.cs[i]-iFE.cs[i]),elim:res.elim+gFE.elim-iFE.elim,tot:res.tot+gFE.tot-iFE.tot,hv:H?res.hv+gFE.hv-iFE.hv:null}; const ventas=row(L.filter(cta=>cuentaInfo(cta).grupo==='7000')), compras=row(L.filter(cta=>['6000','6001'].includes(cuentaInfo(cta).grupo))), personal=row(L.filter(cta=>cuentaInfo(cta).grupo==='6400'));
   const pct=(n,d)=>d?(n/d*100).toFixed(1)+'%':'';
-  const pctRow=(label,n)=>`<tr><td class="sub">${label}</td><td class="sub">${pct(n.tot,ventas.tot)}</td>${H?'<td></td><td></td>':''}${CENTROS.map((c,i)=>`<td class="sub">${pct(n.cs[i],ventas.cs[i])}</td>`).join('')}<td></td></tr>`;
+  const pctRow=(label,n,cls='')=>`<tr class="${cls}"><td class="${cls?'':'sub'}">${label}</td><td class="${cls?'acc':'sub'}">${pct(n.tot,ventas.tot)}</td>${H?'<td></td><td></td>':''}${CENTROS.map((c,i)=>`<td class="${cls?'':'sub'}">${pct(n.cs[i],ventas.cs[i])}</td>`).join('')}<td></td></tr>`;
   let h=`<thead><tr><th>Concepto</th><th>Total ${V.ejercicio}</th>${H?`<th title="Real ${yb} según Sumas y Saldos (provisional)">Real ${yb}</th><th>Dif</th>`:''}${CENTROS.map(c=>`<th>${c}</th>`).join('')}<th title="Eliminación del mercado interno: compras y ventas internas se anulan en el total">Elim. interno</th></tr></thead><tbody>`;
   h+=grupoRows(ing)+fila('<td><b>TOTAL INGRESOS</b></td>',tI,'r-total')+grupoRows(gas)+fila('<td><b>TOTAL GASTOS</b></td>',tG,'r-total')+fila('<td><b>RESULTADO</b></td>',res,'r-total');
-  h+=pctRow('% resultado s/ventas',res)+pctRow('% compras s/ventas',compras)+pctRow('% personal s/ventas',personal);
+  h+=pctRow('% resultado s/ventas',res);
+  h+=fila('<td title="Resultado antes de amortizaciones (68), intereses (66/76) e impuesto sobre beneficios (630)"><b>EBITDA</b></td>',ebitda,'r-total')+pctRow('% EBITDA s/ventas',ebitda);
+  h+=pctRow('<b>RATIO COMPRAS</b> <span class="sub">compras / ventas</span>',compras,'r-total')+pctRow('<b>RATIO PERSONAL</b> <span class="sub">personal / ventas</span>',personal,'r-total');
   document.getElementById('tbl-resumen').innerHTML=h+'</tbody>';
 }
 // Excel completo: PRESUPUESTO (formato PyG), PRESUPUESTO NOMINAS (formato Ratios), PRESUPUESTO INGRESOS (formato Ratios), DIARIO

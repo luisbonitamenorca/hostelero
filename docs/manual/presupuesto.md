@@ -128,3 +128,6 @@ PDF desde el diálogo de impresión y enviarla a los equipos o a un prescriptor.
 **Venta online.** En Pautas, «+ Online» añade a un centro una línea de venta online (fechas y texto para el PDF) que
 no abre días en el calendario. En Ingresos › Pauta, la casilla «vende online» hace que los días cerrados del local
 conserven la venta (la online) al recalcular, y en el diario aparecen como «solo online».
+**EBITDA y ratios.** El Resumen PyG cierra con RESULTADO, EBITDA (resultado antes de amortizaciones, intereses e
+impuesto sobre beneficios), y los ratios de compras y de personal sobre ventas, por mes en la vista mensual y por
+centro en «Por negocio». Los mismos datos aparecen arriba en las tarjetas.

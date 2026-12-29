@@ -263,3 +263,9 @@ línea «Venta online: abierta todo el año…» en el PDF. Parámetro `online_<
 Ingresos › Pauta): `recalcularCentro` no pone a 0 los días cerrados por pauta sino base × (1+subida), y el diario los
 etiqueta «solo online». Tienda: tramo online y parámetro cargados; recálculo con online 448.142 € (manual actual
 447.863), sin online perdería 42.500 €.
+
+## v6.5 — EBITDA y ratios en el Resumen PyG (29-12-2026)
+`fueraEbitda(cta)` = cuentas 68 (amortización), 66/76 (financieros) y 630 (impuesto sobre beneficios). EBITDA =
+resultado + gastos fuera − ingresos fuera, en métricas y como fila destacada tras RESULTADO (con % s/ventas y real del
+año base), en la vista mensual y en «Por negocio». Las filas de ratio compras y personal pasan a filas destacadas
+(RATIO COMPRAS / RATIO PERSONAL), totales y por mes o por centro.
