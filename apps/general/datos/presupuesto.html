@@ -196,7 +196,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v5.5</div>
+      <div class="side-version">Presupuesto · v5.6</div>
     </div>
   </aside>
 
@@ -335,18 +335,18 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     <div class="toolbar">
       <span class="toolbar-label">Método de <b id="per-centro-met"></b>:</span>
       <div class="seg" id="seg-metodo">
-        <button onclick="setMetodo(1,this)" title="Lista de puestos con nivel, jornada y fechas de inicio y fin">1 · Puestos</button>
-        <button onclick="setMetodo(2,this)" title="% de personal sobre las ventas previstas de cada mes, o importe mensual">2 · % o importe</button>
-        <button onclick="setMetodo(3,this)" title="Cantidad de cargos por periodo (como el Excel)">3 · Cargos por periodo</button>
+        <button data-met="2" onclick="setMetodo(2,this)" title="Paso 1 del embudo: % de personal sobre las ventas previstas de cada mes, o importe mensual (método 2)">Paso 1 · % o importe <span class="sub">(M2)</span></button>
+        <button data-met="3" onclick="setMetodo(3,this)" title="Paso 2 del embudo: cantidad de cargos por periodo, como el Excel (método 3)">Paso 2 · Cargos por periodo <span class="sub">(M3)</span></button>
+        <button data-met="1" onclick="setMetodo(1,this)" title="Paso 3 del embudo: lista de puestos persona a persona con nivel, jornada y fechas (método 1)">Paso 3 · Puestos <span class="sub">(M1)</span></button>
       </div>
       <div style="flex:1"></div>
       <span class="sub" id="per-metodo-nota"></span>
     </div>
     <div class="toolbar">
       <div class="seg" id="seg-per">
-        <button class="active" onclick="setSubPer('plantilla',this)">Puestos</button>
         <button onclick="setSubPer('pct',this)">% o importe</button>
         <button onclick="setSubPer('cargos',this)">Cargos por periodo</button>
+        <button class="active" onclick="setSubPer('plantilla',this)">Puestos</button>
         <button onclick="setSubPer('resumen',this)">Resumen mensual</button>
         <button onclick="setSubPer('semana',this)">Reparto semanal</button>
         <button onclick="setSubPer('personas',this)">Personas por departamento</button>
@@ -361,7 +361,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
 
     <div id="per-plantilla">
       <div class="card">
-        <div class="card-title">Método 1 · Plantilla por puestos · <span id="per-centro"></span></div>
+        <div class="card-title">Paso 3 · Plantilla por puestos (método 1) · <span id="per-centro"></span></div>
         <div class="card-sub" id="per-sub"></div>
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-plantilla"></table></div>
       </div>
@@ -369,7 +369,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
 
     <div id="per-pct" style="display:none">
       <div class="card">
-        <div class="card-title">Método 2 · Personal sobre ventas · <span id="per2-centro"></span></div>
+        <div class="card-title">Paso 1 · Personal sobre ventas, % o importe (método 2) · <span id="per2-centro"></span></div>
         <div class="card-sub">Igual que en Compras: el <b>% de personal sobre ventas</b> de cada mes del año base (nóminas reales de Ratios, coste empresa con finiquitos y Seguridad Social) y el objetivo de este año, que puedes fijar como <b>%</b> sobre los ingresos previstos o como <b>importe</b>: al cambiar uno se recalcula el otro y se guarda el que tocaste. En los meses sin ventas previstas, y en los centros «por importe fijo», solo hay importe. Doble clic en una celda vuelve al valor por defecto (el % o el coste del año base). La columna «Puestos» es lo que suma el método 1, para comparar el detalle persona a persona con el objetivo.</div>
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per2-mes"></table></div>
       </div>
@@ -377,7 +377,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
 
     <div id="per-cargos" style="display:none">
       <div class="card">
-        <div class="card-title">Método 3 · Cargos por periodo · <span id="per-centro5"></span></div>
+        <div class="card-title">Paso 2 · Cargos por periodo (método 3) · <span id="per-centro5"></span></div>
         <div class="card-sub" id="per-cargos-sub"></div>
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-cargos"></table></div>
         <div class="card-title" style="margin-top:18px">Resumen por mes</div>
@@ -654,7 +654,7 @@ let tabActual='ingresos';
 function irResumenIngresos(btn){ showTab('ingresos',btn); setSub('resumen',document.querySelector('#seg-ing button:last-child')); }
 function showTab(id,btn){ tabActual=id; document.querySelectorAll('.section').forEach(s=>s.classList.remove('active')); document.getElementById('sec-'+id).classList.add('active'); document.querySelectorAll('.side-nav .tab').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); renderTab(); }
 function renderTab(){ if(!D) return; if(tabActual==='ingresos') renderIngresos(); if(tabActual==='compras') renderCompras(); if(tabActual==='personal') renderPersonal(); if(tabActual==='gastos') renderGastos(); if(tabActual==='resumen') renderResumen(); if(tabActual==='ajustes') renderAjustes(); }
-const SUBS_PER=['plantilla','pct','cargos','resumen','semana','personas','todos'];
+const SUBS_PER=['pct','cargos','plantilla','resumen','semana','personas','todos'];
 function setSubPer(s,btn){ subPer=s; document.querySelectorAll('#seg-per button').forEach((b,i)=>b.classList.toggle('active',SUBS_PER[i]===s)); SUBS_PER.forEach(k=>document.getElementById('per-'+k).style.display=(k===s?'':'none')); ['plantilla','pct','cargos'].forEach(k=>document.getElementById('per-tools-'+k).style.display=(k===s?'':'none')); renderPersonal(); }
 // Método de cálculo del personal de cada centro (1 puestos, 2 % o importe, 3 cargos por periodo)
 const CENTROS_FIJOS=['BODEGA','PRODUCCION','ESTRUCTURA','TIENDA'];
@@ -1140,7 +1140,7 @@ const totalPer=K=>K.salarios.map((x,i)=>x+K.finiq[i]+K.ss[i]);
 async function renderPersonal(){
   ['per-centro','per-centro-met','per2-centro','per-centro3','per-centro4','per-centro5','per-centro6','per2-centro2'].forEach(id=>{ const e=document.getElementById(id); if(e) e.textContent=centro; });
   if(!NOM||NOM.ejercicio!==(V.base_ejercicio||V.ejercicio-1)){ loading(true,'Leyendo nóminas de Ratios…'); try{ await ensureNominas(); } finally{ loading(false); } }
-  const met=metodoDe(centro); document.querySelectorAll('#seg-metodo button').forEach((b,i)=>b.classList.toggle('active',i+1===met));
+  const met=metodoDe(centro); document.querySelectorAll('#seg-metodo button').forEach(b=>b.classList.toggle('active',+b.dataset.met===met));
   document.getElementById('per-metodo-nota').textContent=`El PyG de ${centro} toma el personal del método ${met}.`;
   document.getElementById('chk-per2-fijo').checked=per2EsFijo(centro); document.getElementById('lbl-per2-fijo').textContent=`${centro} va por importe fijo`;
   const K=personalMetodo(centro), pl=plantillaDe(centro), sum=a=>a.slice(1).reduce((x,y)=>x+y,0);
@@ -1320,7 +1320,7 @@ function renderPerTodos(){
 // Comparativa de los tres métodos mes a mes + real del año base
 function renderPerMetodos(){
   const y=V.ejercicio, yb=NOM.ejercicio, met=metodoDe(centro), sum=a=>a.slice(1).reduce((x,y)=>x+y,0), R=resumenCentro(centro), N=nomDe(centro);
-  const filas=[[1,'Método 1 · Puestos'],[2,'Método 2 · % o importe'],[3,'Método 3 · Cargos por periodo']].map(([m,n])=>({m,n,a:totalPer(personalMetodo(centro,m))}));
+  const filas=[[2,'Paso 1 · % o importe (M2)'],[3,'Paso 2 · Cargos por periodo (M3)'],[1,'Paso 3 · Puestos (M1)']].map(([m,n])=>({m,n,a:totalPer(personalMetodo(centro,m))}));
   let h=`<thead><tr><th>Método</th>${MS.map(m=>`<th>${m}</th>`).join('')}<th>Total</th><th>% ventas</th></tr></thead><tbody>`;
   filas.forEach(f=>{ const t=sum(f.a); h+=`<tr${f.m===met?' class="r-total"':''}><td>${f.m===met?'★ ':''}${f.n}</td>${f.a.slice(1).map(x=>`<td>${x?fmt(x):''}</td>`).join('')}<td class="acc">${fmt(t)}</td><td>${R.vp[0]?pctTxt(t/R.vp[0]*100):'—'}</td></tr>`; });
   h+=`<tr><td class="sub">Real ${yb} (nóminas)</td>${N.coste.slice(1).map(x=>`<td class="sub">${x?fmt(x):''}</td>`).join('')}<td class="sub">${fmt(sum(N.coste))}</td><td class="sub">${R.vb[0]?pctTxt(sum(N.coste)/R.vb[0]*100):'—'}</td></tr>`;

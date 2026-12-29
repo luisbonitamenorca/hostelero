@@ -201,3 +201,8 @@ izquierda al desplazar la tabla: ahora la celda fija es estrecha («Personas» /
 `renderCargosMes(K)` pinta `tbl-cargos-mes` bajo la tabla: personas (máx. del mes), horas/semana, salarios,
 finiquitos, SS, coste, ventas previstas, % personal/ventas, objetivo del método 2 en € y %, diferencia (rojo = por
 encima) y real del año base en € y %. El ratio se omite en meses con ventas ≤ 1.000 €.
+
+## v5.6 — Selector como embudo (29-12-2026)
+Botones de `#seg-metodo` en orden Paso 1 · % o importe (M2) → Paso 2 · Cargos por periodo (M3) → Paso 3 · Puestos
+(M1), con `data-met` para marcar el activo (ya no por índice). `SUBS_PER` y las pestañas siguen el mismo orden;
+los números internos de método (1/2/3) y `personal_metodo_<CENTRO>` no cambian.
