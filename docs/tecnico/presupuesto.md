@@ -206,3 +206,17 @@ encima) y real del año base en € y %. El ratio se omite en meses con ventas �
 Botones de `#seg-metodo` en orden Paso 1 · % o importe (M2) → Paso 2 · Cargos por periodo (M3) → Paso 3 · Puestos
 (M1), con `data-met` para marcar el activo (ya no por índice). `SUBS_PER` y las pestañas siguen el mismo orden;
 los números internos de método (1/2/3) y `personal_metodo_<CENTRO>` no cambian.
+
+## v6.0 — Dos modos: Por porcentajes y Detallado (29-12-2026)
+Se fusionan el método 1 (puestos) y el 3 (cargos por periodo) en el modo **Detallado**: `renderPlantilla` pinta una
+columna por periodo de `pre_periodos` (cabecera con fechas editables y «quitar») y una casilla por puesto y periodo.
+La casilla está marcada si el periodo solapa [fecha_inicio, fecha_fin] del puesto (`rangoEmp`). `togglePeriodoEmp`:
+marcar amplía las fechas al periodo; desmarcar el primero/último las recorta al siguiente/anterior marcado; desmarcar
+uno intermedio parte la fila en dos tramos (nueva fila `_nuevo`); desmarcar el único deja la fila sin días.
+`brutoPeriodo(p,q)` da el bruto del puesto en el periodo (pie de tabla). Si el centro no tiene periodos, se crean
+solos desde la pauta (`periodosDesdePauta(true)`, o uno por mes sin pauta) y se guardan con el siguiente Guardar
+(clave dirty `periodos`). `renderPlantillaMes` = resumen por mes (personas, horas, salarios, finiquitos, SS, coste,
+ventas, %, objetivo del modo Por porcentajes, diferencia, real base). El modo **Por porcentajes** es el antiguo
+método 2. `metodoDe` devuelve 1 o 2 (un 3 guardado se trata como 1); `MODO_NOMBRE` para los textos. Se retiran
+`calcCargos`, el CRUD de cargos y la carga/guardado de `pre_cargos` y `pre_cargos_periodo` (las tablas siguen en la
+base, vacías; se pueden borrar en una migración posterior). Las etiquetas M1/M2/M3 desaparecen.

@@ -109,7 +109,10 @@ los brutos manuales suben lo mismo (3,5 %) salvo que escribas otro importe en la
 Cada puesto y cada cargo tiene un «Contrato»: **Fijo** (sin finiquito) o **Fijo disc.** (finiquito al terminar). Los
 que van todo el año están marcados como fijos.
 
-**Circuito recomendado (embudo):** primero el método 2 (% o importe) para fijar el objetivo mensual; después el 3
-(cargos por periodo) para repartirlo en cargos y pautas; y por último el 1 (puestos) solo si hace falta ajustar a
-personas concretas. Bajo la tabla de cargos hay un resumen por mes que compara el coste con el objetivo del método 2 y
-con el real del año anterior.
+**Dos modos por centro.** «Por porcentajes»: fijas el % de personal sobre ventas (o el importe) de cada mes, como en
+Compras. «Detallado»: una fila por persona o puesto y una casilla por periodo según la pauta de apertura; marcar o
+desmarcar casillas fija las fechas de inicio y fin (editables a mano), y si desmarcas un periodo intermedio la fila se
+parte en dos tramos. Los periodos se crean solos desde la pauta la primera vez y se pueden retocar en la cabecera.
+Circuito recomendado: primero Por porcentajes para fijar el objetivo, después Detallado para repartirlo persona a
+persona; bajo la tabla hay un resumen por mes que compara el coste con ese objetivo y con el real del año anterior.
+El selector de modo decide cuál va al PyG.
