@@ -233,3 +233,11 @@ compara con el calendario actual (días distintos en la cabecera de cada centro)
 semanas truncadas a la vecina para crear tramos desde el calendario actual. Cargados los tramos del documento
 «PAUTAS 2027.docx» (Binifadet, Tamarindos, Bar, Tirant) y deducidos los de Tienda; Bodega sin tramos (su calendario
 es irregular). Los días NO se han regenerado: lo decide Luis con «Generar días».
+
+## v6.2 — PDF de pautas (29-12-2026)
+`pdfPautas(centro?)` abre una ventana con una hoja imprimible (A4, estilos propios, sin librerías) y lanza
+`window.print()` para guardar como PDF. Texto en lenguaje claro: `diasTexto` (rangos cíclicos «de miércoles a lunes»,
+«todos los días», listas), `cocinaTexto` (uno o dos servicios, «hasta las»), fechas largas; los tramos con las mismas
+fechas se agrupan bajo un encabezado («Del 5 de mayo al 4 de julio: martes a jueves… / viernes a domingo…»); los
+tramos de cierre van en una línea «Cerrado». Botón «⬇ PDF para equipos» en la barra de Pautas (todos los centros con
+tramos) y «⬇ PDF» por centro. El cierre `</script>` dentro de la plantilla va escapado (`<\/script>`).

@@ -123,3 +123,5 @@ de cada centro dice cuántos días abiertos salen de los tramos y en cuántos d�
 «Generar días» pasa los tramos al calendario del centro y recalcula sus ingresos; después, los días sueltos
 (festivos, cierres puntuales) se retocan en Ingresos › Pauta. «Deducir del calendario» crea tramos a partir del
 calendario que ya tengas.
+«⬇ PDF para equipos» (o «⬇ PDF» en un centro) abre una hoja con las pautas escritas en claro, lista para guardar como
+PDF desde el diálogo de impresión y enviarla a los equipos o a un prescriptor.

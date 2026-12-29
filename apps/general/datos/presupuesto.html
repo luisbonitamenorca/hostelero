@@ -197,7 +197,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v6.1</div>
+      <div class="side-version">Presupuesto · v6.2</div>
     </div>
   </aside>
 
@@ -226,6 +226,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     <div class="toolbar">
       <span class="sub">Pautas de apertura de <b id="pautas-anio"></b> por centro: tramos con fechas, días de la semana y horarios de local y cocina. Son la fuente única de la que salen los <b>días abiertos</b> del presupuesto (y, desde aquí, Reservas, RRHH y Agentes). Un tramo marcado como <b>cierre</b> manda sobre los demás (fiestas, descansos). Pulsa <b>Generar días</b> para pasar los tramos al calendario del centro; las excepciones de un día concreto se retocan después en Ingresos › Pauta.</span>
       <div style="flex:1"></div>
+      <button class="btn" onclick="pdfPautas()" title="Abre una hoja imprimible con las pautas de todos los centros en lenguaje claro; guárdala como PDF desde el diálogo de impresión">⬇ PDF para equipos</button>
       <button class="btn" onclick="generarPautaTodos()" title="Genera los días abiertos de todos los centros que tengan tramos">Generar días de todos</button>
     </div>
     <div id="pautas-body"></div>
@@ -875,7 +876,7 @@ function difPauta(c){ const S=simularPauta(c); const fs=fechasAnio(V.ejercicio);
 function renderPautas(){
   const y=V.ejercicio; document.getElementById('pautas-anio').textContent=y; let h='';
   CENTROS.forEach(c=>{ const tr=tramosDe(c), R=difPauta(c), hayPauta=Object.keys(D.pauta[c]||{}).length>0;
-    h+=`<div class="card" style="margin-bottom:12px"><div class="card-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">${c} <span class="sub" style="font-weight:400">${tr.length?`${tr.length} tramos · ${R.sim} días abiertos según tramos`:'sin tramos'}${hayPauta?` · calendario actual ${R.cur} días${tr.length?(R.dif?` · <b style="color:var(--red)">${R.dif} días distintos</b>`:' · <b style="color:var(--green)">coincide</b>'):''}`:' · sin calendario'}</span><div style="flex:1"></div><button class="btn" onclick="addTramo('${c}')">+ Tramo</button> <button class="btn" onclick="addTramo('${c}',true)" title="Tramo de cierre: fiesta, descanso… manda sobre los demás">+ Cierre</button> ${hayPauta?`<button class="btn" onclick="deducirTramos('${c}')" title="Sustituye los tramos por los que se deducen del calendario actual (semanas con el mismo patrón)">Deducir del calendario</button>`:''} <button class="btn ${tr.length&&R.dif?'btn-g':''}" onclick="generarPauta('${c}')" ${tr.length?'':'disabled'} title="Pasa los tramos al calendario de días abiertos del centro y recalcula sus ingresos">Generar días</button></div>`;
+    h+=`<div class="card" style="margin-bottom:12px"><div class="card-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">${c} <span class="sub" style="font-weight:400">${tr.length?`${tr.length} tramos · ${R.sim} días abiertos según tramos`:'sin tramos'}${hayPauta?` · calendario actual ${R.cur} días${tr.length?(R.dif?` · <b style="color:var(--red)">${R.dif} días distintos</b>`:' · <b style="color:var(--green)">coincide</b>'):''}`:' · sin calendario'}</span><div style="flex:1"></div>${tr.length?`<button class="btn" onclick="pdfPautas('${c}')" title="Hoja imprimible solo de este centro">⬇ PDF</button> `:''}<button class="btn" onclick="addTramo('${c}')">+ Tramo</button> <button class="btn" onclick="addTramo('${c}',true)" title="Tramo de cierre: fiesta, descanso… manda sobre los demás">+ Cierre</button> ${hayPauta?`<button class="btn" onclick="deducirTramos('${c}')" title="Sustituye los tramos por los que se deducen del calendario actual (semanas con el mismo patrón)">Deducir del calendario</button>`:''} <button class="btn ${tr.length&&R.dif?'btn-g':''}" onclick="generarPauta('${c}')" ${tr.length?'':'disabled'} title="Pasa los tramos al calendario de días abiertos del centro y recalcula sus ingresos">Generar días</button></div>`;
     if(tr.length){
       h+=`<div class="tbl-wrap" style="max-height:none"><table class="g"><thead><tr><th>Desde</th><th>Hasta</th>${DOW_NOM.map(d=>`<th style="text-align:center">${d}</th>`).join('')}<th>Apertura</th><th>Cierre</th><th title="Horario de cocina (primer servicio o ininterrumpido)">Cocina</th><th title="Segundo servicio de cocina (noche)">Cocina 2º</th><th>Servicio</th><th>Días</th><th>Nota</th><th></th></tr></thead><tbody>`;
       tr.forEach(t=>{ const S=R.S, n=Object.keys(S).filter(f=>f>=t.desde&&f<=t.hasta&&!t.cerrado&&(t.dias||[]).includes(dow(f))&&S[f].servicio!=='cerrado').length, nc=t.cerrado?Object.keys(S).filter(f=>f>=t.desde&&f<=t.hasta).length:0;
@@ -920,6 +921,55 @@ function deducirTramos(c){
     const grupos={}; S.forEach(([d,sv,ha,hc])=>{ (grupos[[sv,ha,hc].join('|')] ||= {sv,ha,hc,dias:[]}).dias.push(d); });
     Object.values(grupos).forEach(g=>nuevos.push({id:crypto.randomUUID(),centro:c,desde,hasta,dias:g.dias.sort(),hora_apertura:g.ha,hora_cierre:g.hc,cocina1_desde:null,cocina1_hasta:null,cocina2_desde:null,cocina2_hasta:null,cerrado:false,nota:null,orden:nuevos.length+1,_dirty:true})); });
   tramosDe(c).forEach(t=>delTramos.add(t.id)); D.tramos[c]=nuevos; markDirty('tramos'); renderPautas(); toast(`${c}: ${nuevos.length} tramos deducidos`);
+}
+// ── Hoja imprimible (PDF) de las pautas en lenguaje claro, para equipos y prescriptores ──
+const NOMBRE_CENTRO={BINIFADET:'Binifadet',TAMARINDOS:'Tamarindos','TAMARINDOS BAR':'El bar de Tamarindos',TIRANT:'Tirant',TIENDA:'Tienda de Binifadet',BODEGA:'Bodega',PRODUCCION:'Producción',ESTRUCTURA:'Estructura'};
+const DIA_LARGO=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
+const MES_LARGO=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const fLargo=f=>`${+f.slice(8)} de ${MES_LARGO[+f.slice(5,7)-1]}`;
+function diasTexto(dias){ const d=[...new Set(dias||[])].sort(); if(d.length===7) return 'todos los días'; if(!d.length) return 'ningún día';
+  const falta=[1,2,3,4,5,6,7].filter(x=>!d.includes(x)); const contiguo=(a)=>{ /* contiguo cíclicamente */ const S=new Set(a); let n=0; for(const x of a){ const prev=x===1?7:x-1; if(!S.has(prev)) n++; } return n===1; };
+  if(d.length>=3 && contiguo(d)){ const ini=d.find(x=>!d.includes(x===1?7:x-1)), fin=d.find(x=>!d.includes(x===7?1:x+1)); return `de ${DIA_LARGO[ini-1]} a ${DIA_LARGO[fin-1]}`; }
+  if(d.length===6 && falta.length===1) return `todos los días excepto ${DIA_LARGO[falta[0]-1]}`;
+  const n=d.map(x=>DIA_LARGO[x-1]); return n.length===1?`los ${n[0]}`:n.slice(0,-1).join(', ')+' y '+n[n.length-1]; }
+function cocinaTexto(t){ const a=hhmm(t.cocina1_desde), b=hhmm(t.cocina1_hasta), c=hhmm(t.cocina2_desde), d=hhmm(t.cocina2_hasta); let s='';
+  if(a&&b) s=`de ${a} a ${b}`; else if(b) s=`hasta las ${b}`; else if(a) s=`desde las ${a}`;
+  if(c&&d) s+=(s?' y ':'')+`de ${c} a ${d}`; return s?`Cocina ${s}.`:''; }
+function pdfPautas(solo){
+  const y=V.ejercicio, cs=(solo?[solo]:CENTROS).filter(c=>tramosDe(c).length); if(!cs.length) return toast('No hay tramos que imprimir',true);
+  const hoy=new Date().toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
+  let body='';
+  cs.forEach(c=>{ const tr=tramosDe(c), ab=tr.filter(t=>!t.cerrado).sort((a,b)=>a.desde<b.desde?-1:1), ci=tr.filter(t=>t.cerrado).sort((a,b)=>a.desde<b.desde?-1:1), R=difPauta(c);
+    const apertura=ab.length?ab.reduce((m,t)=>t.desde<m?t.desde:m,ab[0].desde):null, cierre=ab.length?ab.reduce((m,t)=>t.hasta>m?t.hasta:m,ab[0].hasta):null;
+    body+=`<section class="centro"><h2>${NOMBRE_CENTRO[c]||c}</h2>`;
+    if(apertura) body+=`<p class="resumen"><b>Apertura ${fLargo(apertura)}</b> · <b>cierre ${fLargo(cierre)}</b> · ${R.sim} días de apertura</p>`;
+    // tramos con la misma fecha (p. ej. martes-jueves y viernes-domingo) se agrupan bajo el mismo encabezado
+    const grupos=[]; ab.forEach(t=>{ const g=grupos.find(x=>x.desde===t.desde&&x.hasta===t.hasta); if(g) g.items.push(t); else grupos.push({desde:t.desde,hasta:t.hasta,items:[t]}); });
+    body+='<ul class="tramos">';
+    grupos.forEach(g=>{ const cab=g.desde===g.hasta?`El ${fLargo(g.desde)}`:`Del ${fLargo(g.desde)} al ${fLargo(g.hasta)}`;
+      const lineas=g.items.map(t=>{ const hor=hhmm(t.hora_apertura)&&hhmm(t.hora_cierre)?` de ${hhmm(t.hora_apertura)} a ${hhmm(t.hora_cierre)}`:''; const ck=cocinaTexto(t); const sv=servicioTramo(t)==='mediodia_noche'?'mediodía y noche':servicioTramo(t)==='noche'?'solo noche':'mediodía';
+        return `<span class="dias">${diasTexto(t.dias)}</span>${hor} <span class="sv">(${sv})</span>${ck?`<br><span class="cocina">${ck}</span>`:''}${t.nota?`<br><span class="nota">${t.nota}</span>`:''}`; });
+      body+=`<li><b>${cab}:</b>${lineas.length===1?' '+lineas[0]:'<ul>'+lineas.map(l=>`<li>${l}</li>`).join('')+'</ul>'}</li>`; });
+    body+='</ul>';
+    if(ci.length) body+=`<p class="cierres"><b>Cerrado:</b> ${ci.map(t=>(t.desde===t.hasta?`el ${fLargo(t.desde)}`:`del ${fLargo(t.desde)} al ${fLargo(t.hasta)}`)+(t.nota?` (${t.nota})`:'')).join(' · ')}</p>`;
+    body+='</section>'; });
+  const html=`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Pautas de apertura ${y} · Bonita Menorca</title>
+<style>@page{size:A4;margin:18mm 16mm}body{font-family:"Plus Jakarta Sans",-apple-system,Helvetica,Arial,sans-serif;color:#2F3A45;margin:0;padding:24px;max-width:820px}
+h1{font-size:22px;font-weight:600;margin:0 0 4px}.sub{color:#777;font-size:12px;margin:0 0 22px}
+.centro{break-inside:avoid;margin:0 0 22px;padding:14px 18px;border:1px solid #DDE3DD;border-radius:10px}
+h2{font-size:17px;margin:0 0 4px;color:#2F3A45;border-bottom:2px solid #8FAE8B;padding-bottom:4px}
+.resumen{margin:6px 0 10px;font-size:13px;color:#444}
+ul.tramos{margin:0;padding-left:18px;font-size:13.5px;line-height:1.55}ul.tramos>li{margin:0 0 7px}ul.tramos ul{margin:2px 0 0;padding-left:16px}
+.dias{text-transform:capitalize}.sv{color:#777;font-size:12px}.cocina{color:#555;font-size:12.5px}.nota{color:#8a7a3a;font-size:12px;font-style:italic}
+.cierres{margin:10px 0 0;font-size:13px;color:#A33}
+.pie{margin-top:18px;font-size:11px;color:#999}
+@media print{body{padding:0}.noprint{display:none}}
+.noprint{margin:0 0 16px;padding:10px 12px;background:#F4F6F3;border-radius:8px;font-size:12px}.noprint button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #8FAE8B;background:#8FAE8B;color:#fff;cursor:pointer}</style></head><body>
+<div class="noprint">Para guardar como PDF: <button onclick="window.print()">Imprimir / Guardar PDF</button> y elige «Guardar como PDF» en el destino.</div>
+<h1>Pautas de apertura ${y}</h1><p class="sub">Bonita Menorca · ${solo?NOMBRE_CENTRO[solo]||solo:'todos los centros'} · emitido el ${hoy}</p>
+${body}<p class="pie">Horarios de apertura al público; la cocina puede cerrar antes. Las fechas pueden ajustarse por festivos o meteorología.</p>
+<script>setTimeout(()=>window.print(),400)<\/script></body></html>`;
+  const w=window.open('','_blank'); if(!w) return toast('El navegador ha bloqueado la ventana; permite ventanas emergentes',true); w.document.open(); w.document.write(html); w.document.close();
 }
 function renderPauta(){
   const y=V.ejercicio, P=D.pauta[centro]||{}, hoy=iso(new Date());
