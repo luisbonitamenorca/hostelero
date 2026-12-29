@@ -446,8 +446,8 @@ let competencia = [], competenciaDel = new Set();
 let dirtyPre = false, dirtyPrecios = false, dirtyComp = false;
 let tabActual = 'presupuestos';
 
-const fmt = n => (n==null||isNaN(n)) ? '—' : Math.round(n).toLocaleString('es-ES') + ' €';
-const fmt2 = n => (n==null||isNaN(n)) ? '—' : (+n).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €';
+const fmt = n => (n==null||isNaN(n)) ? '—' : Math.round(n).toLocaleString('es-ES',{useGrouping:'always'}) + ' €';
+const fmt2 = n => (n==null||isNaN(n)) ? '—' : (+n).toLocaleString('es-ES',{useGrouping:'always',minimumFractionDigits:2,maximumFractionDigits:2}) + ' €';
 const r2 = n => Math.round((+n||0)*100)/100;
 const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hoy = () => new Date().toISOString().slice(0,10);

@@ -880,7 +880,7 @@ function filaVerMas(tabla,total,fnRender){
   const quedan=total-lim;
   if(quedan<=0)return '';
   return `<tr class="vermas"><td colspan="99" style="text-align:center;padding:10px">
-    <button class="btn ghost" onclick="verMasFilas('${tabla}','${fnRender}')">Ver más (${quedan.toLocaleString('es-ES')} restantes)</button></td></tr>`;
+    <button class="btn ghost" onclick="verMasFilas('${tabla}','${fnRender}')">Ver más (${quedan.toLocaleString('es-ES',{useGrouping:'always'})} restantes)</button></td></tr>`;
 }
 function verMasFilas(tabla,fnRender){
   if(_pintado[tabla])_pintado[tabla].lim+=PASO_FILAS;
@@ -5507,7 +5507,7 @@ function renderDashboard(){
   const barrasDias=(ents)=>{
     if(!ents.length)return '<p class="hint" style="margin:0">Sin datos.</p>';
     const mx=Math.max(1,...ents.map(e=>e[1]));
-    return ents.map(([k,v,n])=>`<div class="brow"><div class="blab"><span>${k}</span><b>${v.toLocaleString('es-ES',{maximumFractionDigits:1})} d <span class="hint">(${n} alb)</span></b></div><div class="btrack"><div class="bfill" style="width:${Math.max(2,v/mx*100)}%${v>=7?';background:var(--warn)':''}"></div></div></div>`).join('');
+    return ents.map(([k,v,n])=>`<div class="brow"><div class="blab"><span>${k}</span><b>${v.toLocaleString('es-ES',{useGrouping:'always',maximumFractionDigits:1})} d <span class="hint">(${n} alb)</span></b></div><div class="btrack"><div class="bfill" style="width:${Math.max(2,v/mx*100)}%${v>=7?';background:var(--warn)':''}"></div></div></div>`).join('');
   };
   const todosD=[...docsVistos.values()];
   const mediaGlobal=todosD.length?todosD.reduce((s,v)=>s+v.dias,0)/todosD.length:0;
@@ -5516,7 +5516,7 @@ function renderDashboard(){
     .map(([k,v,n])=>{const [y,m]=k.split('-');return [`${MESES[(+m)-1]||m} ${y}`,v,n];});
   const elDem=document.getElementById('dashDemora');
   if(elDem)elDem.innerHTML=`
-    <p class="hint" style="margin:0 0 8px">Media global: <b>${mediaGlobal.toLocaleString('es-ES',{maximumFractionDigits:1})} días</b> · en ámbar los que van a 7 días o más</p>
+    <p class="hint" style="margin:0 0 8px">Media global: <b>${mediaGlobal.toLocaleString('es-ES',{useGrouping:'always',maximumFractionDigits:1})} días</b> · en ámbar los que van a 7 días o más</p>
     <p class="hint" style="margin:0 0 4px"><b>Por centro</b></p>${barrasDias(porCentroD)}
     <p class="hint" style="margin:12px 0 4px"><b>Por mes</b> <span class="hint">(últimos 6)</span></p>${barrasDias(porMesD)}`;
   // artículos más comprados (15) por importe, con cantidad
@@ -5524,7 +5524,7 @@ function renderDashboard(){
   rows.forEach(r=>{const k=r.producto||r.id_producto;if(!k)return;if(!art[k])art[k]={imp:0,cant:0};art[k].imp+=(num(r.importe)||0);art[k].cant+=(num(r.cantidad)||0);});
   const artTop=Object.entries(art).sort((a,b)=>b[1].imp-a[1].imp).slice(0,15);
   document.getElementById('dashTopArt').innerHTML=artTop.length
-    ?`<table><thead><tr><th>Artículo</th><th class="num">Cant.</th><th class="num">Importe</th></tr></thead><tbody>${artTop.map(([k,v])=>`<tr><td>${k}</td><td class="num">${v.cant?v.cant.toLocaleString('es-ES'):''}</td><td class="num">${fmt(v.imp)}</td></tr>`).join('')}</tbody></table>`
+    ?`<table><thead><tr><th>Artículo</th><th class="num">Cant.</th><th class="num">Importe</th></tr></thead><tbody>${artTop.map(([k,v])=>`<tr><td>${k}</td><td class="num">${v.cant?v.cant.toLocaleString('es-ES',{useGrouping:'always'}):''}</td><td class="num">${fmt(v.imp)}</td></tr>`).join('')}</tbody></table>`
     :'<p class="hint" style="margin:0">Sin datos.</p>';
 }
 
@@ -6959,7 +6959,7 @@ async function reencolarErrores(){
     loadBuzon();
   }catch(e){alert('No se pudo reencolar: '+e.message);}
 }
-function fmt(n){if(n==null||n==='')return '';return Number(n).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';}
+function fmt(n){if(n==null||n==='')return '';return Number(n).toLocaleString('es-ES',{useGrouping:'always',minimumFractionDigits:2,maximumFractionDigits:2})+' €';}
 // Fecha para HUMANOS: dd-mm-aaaa en toda la app (en la base y en los Excel
 // sigue siendo aaaa-mm-dd, que ordena y casa bien con A3/Ratios).
 function fmtF(f){const s=String(f||'').slice(0,10);const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[3]}-${m[2]}-${m[1]}`:s;}

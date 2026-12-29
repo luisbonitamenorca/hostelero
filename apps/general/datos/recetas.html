@@ -468,10 +468,10 @@ let modalIngId = null, modalCtx = {};
 let tabActual = 'recetas';
 const F = { rec:{tipo:'',fam:'',sub:'',q:'',conEsc:false,conVentas:false,sort:'ventas',dir:-1}, ing:{fam:'',sub:'',q:'',sinProd:false}, prod:{fam:'',sub:'',prov:'',q:'',sinIng:false} };
 
-const fmt = n => (n==null||isNaN(n)) ? '—' : (+n).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €';
-const fmt3 = n => (n==null||isNaN(n)) ? '—' : (+n).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:3}) + ' €';
-const fmtN = (n,d=0) => (n==null||isNaN(n)) ? '—' : (+n).toLocaleString('es-ES',{minimumFractionDigits:0,maximumFractionDigits:d});
-const pct = n => (n==null||isNaN(n)) ? '—' : (n*100).toLocaleString('es-ES',{maximumFractionDigits:1}) + ' %';
+const fmt = n => (n==null||isNaN(n)) ? '—' : (+n).toLocaleString('es-ES',{useGrouping:'always',minimumFractionDigits:2,maximumFractionDigits:2}) + ' €';
+const fmt3 = n => (n==null||isNaN(n)) ? '—' : (+n).toLocaleString('es-ES',{useGrouping:'always',minimumFractionDigits:2,maximumFractionDigits:3}) + ' €';
+const fmtN = (n,d=0) => (n==null||isNaN(n)) ? '—' : (+n).toLocaleString('es-ES',{useGrouping:'always',minimumFractionDigits:0,maximumFractionDigits:d});
+const pct = n => (n==null||isNaN(n)) ? '—' : (n*100).toLocaleString('es-ES',{useGrouping:'always',maximumFractionDigits:1}) + ' %';
 const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const fechaEs = s => s ? new Date(String(s).slice(0,10)+'T00:00:00').toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'}) : '—';

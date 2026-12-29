@@ -1363,9 +1363,9 @@ function renderHoras(K,pl){
   const meses={}; SEM.forEach(w=>{ meses[w.mes]=(meses[w.mes]||0)+1; });
   let h='<thead><tr><th rowspan="2">Empleado</th>'+Object.keys(meses).map(m=>`<th colspan="${meses[m]}" style="text-align:center">${MS[m-1]}</th>`).join('')+'<th rowspan="2">Horas</th><th rowspan="2">Bruto</th></tr><tr>'+SEM.map(w=>`<th title="Semana del ${w.lunes.split('-').reverse().join('/')}" style="top:24px">S${w.n}</th>`).join('')+'</tr></thead><tbody>';
   pl.forEach(p=>{ const H=D.horas[p.id]||{}, k=K.emp[p.id]||{anual:0,horas:0};
-    h+=`<tr><td><b>${p.nombre}</b> <span class="sub">${p.departamento}</span></td>${SEM.map(w=>{ const off=p.fecha_fin&&w.lunes>p.fecha_fin; return `<td class="edit" style="padding:1px"><input type="text" inputmode="decimal" style="width:38px;padding:0 3px;text-align:center;${off?'color:#ccc':''}" value="${H[w.n]||''}" ${off?'disabled':''} onchange="setHora('${p.id}',${w.n},this.value)" onfocus="this.select()"></td>`; }).join('')}<td>${k.horas.toLocaleString('es-ES')}</td><td>${fmt(k.anual)}</td></tr>`; });
+    h+=`<tr><td><b>${p.nombre}</b> <span class="sub">${p.departamento}</span></td>${SEM.map(w=>{ const off=p.fecha_fin&&w.lunes>p.fecha_fin; return `<td class="edit" style="padding:1px"><input type="text" inputmode="decimal" style="width:38px;padding:0 3px;text-align:center;${off?'color:#ccc':''}" value="${H[w.n]||''}" ${off?'disabled':''} onchange="setHora('${p.id}',${w.n},this.value)" onfocus="this.select()"></td>`; }).join('')}<td>${k.horas.toLocaleString('es-ES',{useGrouping:'always'})}</td><td>${fmt(k.anual)}</td></tr>`; });
   const tot=Array(SEM.length+1).fill(0); pl.forEach(p=>SEM.forEach(w=>{ tot[w.n]+=(+(D.horas[p.id]||{})[w.n]||0); }));
-  h+=`</tbody><tfoot><tr class="r-total"><td>Total horas</td>${SEM.map(w=>`<td>${tot[w.n]||''}</td>`).join('')}<td>${K.horas.reduce((a,b)=>a+b,0).toLocaleString('es-ES')}</td><td>${fmt(K.salarios.reduce((a,b)=>a+b,0))}</td></tr></tfoot>`;
+  h+=`</tbody><tfoot><tr class="r-total"><td>Total horas</td>${SEM.map(w=>`<td>${tot[w.n]||''}</td>`).join('')}<td>${K.horas.reduce((a,b)=>a+b,0).toLocaleString('es-ES',{useGrouping:'always'})}</td><td>${fmt(K.salarios.reduce((a,b)=>a+b,0))}</td></tr></tfoot>`;
   document.getElementById('tbl-horas').innerHTML = pl.length ? h : '<tbody><tr><td class="sub">Sin plantilla en este centro.</td></tr></tbody>';
   const sel=document.getElementById('fill-emp'); sel.innerHTML='<option value="*">Todos los del centro</option>'+pl.map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('');
   document.getElementById('fill-hasta').value=document.getElementById('fill-hasta').value||SEM.length; document.getElementById('fill-hasta').max=SEM.length; document.getElementById('fill-desde').max=SEM.length;
@@ -1436,14 +1436,14 @@ function per2PyG(c){
 }
 function personalPyG(c){ return personalMetodo(c); }
 function setPer2(c,m,k,v){ const r=((D.per2[c] ||= {})[m] ||= {pct:null,importe:null}); const n=(v===''||v==null)?null:r2(parseNum(v)); r[k]=n; if(n!=null) r[k==='pct'?'importe':'pct']=null; markDirty('per2'); recalcCentros.add(c); renderPersonal(); }
-const pctTxt=(p,dec=1)=>p==null?'—':p.toLocaleString('es-ES',{minimumFractionDigits:dec,maximumFractionDigits:dec})+'%';
+const pctTxt=(p,dec=1)=>p==null?'—':p.toLocaleString('es-ES',{useGrouping:'always',minimumFractionDigits:dec,maximumFractionDigits:dec})+'%';
 const difTxt=(a,b)=>`<span class="${a-b<=0?'dv-pos':'dv-neg'}">${a-b>0?'+':''}${fmt(a-b)}</span>`;
 function renderPer2Mes(){
   const y=V.ejercicio, yb=NOM.ejercicio, K=per2Centro(centro), PL=totalPer(calcPersonal(centro)), sum=a=>a.slice(1).reduce((x,y)=>x+y,0), c=centro;
   let h=`<thead><tr><th>Mes</th><th>Ventas ${yb}</th><th>Personal ${yb}</th><th>% ${yb}</th><th>Personas ${yb}</th><th>Ventas ${y}</th><th>% objetivo ${y}</th><th>Importe ${y}</th><th>Dif. €</th><th>Puestos (M1)</th><th>Dif. M1</th></tr></thead><tbody>`;
   for(let m=1;m<=12;m++){ if(!K.vb[m]&&!K.cb[m]&&!K.vp[m]&&!K.imp[m]) continue;
     const inpImp=`<input type="text" inputmode="decimal" class="${K.manual[m]==='importe'?'manual':''}" style="width:84px" value="${K.imp[m]?fmt2(K.imp[m]):''}" title="${K.fijo[m]?`Importe del mes. Doble clic: volver al coste real ${yb}`:`Importe del mes; al cambiarlo se recalcula el %. Doble clic: volver al % de ${yb}`}" onchange="setPer2('${c}',${m},'importe',this.value)" ondblclick="setPer2('${c}',${m},'importe','')" onfocus="this.select()">`;
-    const inpPct=K.fijo[m]?`<span class="sub">fijo</span>`:`<input type="text" inputmode="decimal" class="${K.manual[m]==='pct'?'manual':''}" style="width:64px" value="${K.pct[m]!=null?K.pct[m].toLocaleString('es-ES',{maximumFractionDigits:2}):''}" title="% objetivo sobre ventas ${y}; al cambiarlo se recalcula el importe. Doble clic: volver al % de ${yb}" onchange="setPer2('${c}',${m},'pct',this.value)" ondblclick="setPer2('${c}',${m},'pct','')" onfocus="this.select()">`;
+    const inpPct=K.fijo[m]?`<span class="sub">fijo</span>`:`<input type="text" inputmode="decimal" class="${K.manual[m]==='pct'?'manual':''}" style="width:64px" value="${K.pct[m]!=null?K.pct[m].toLocaleString('es-ES',{useGrouping:'always',maximumFractionDigits:2}):''}" title="% objetivo sobre ventas ${y}; al cambiarlo se recalcula el importe. Doble clic: volver al % de ${yb}" onchange="setPer2('${c}',${m},'pct',this.value)" ondblclick="setPer2('${c}',${m},'pct','')" onfocus="this.select()">`;
     h+=`<tr><td>${MESES[m-1]}</td><td class="sub">${K.vb[m]?fmt(K.vb[m]):''}</td><td class="sub">${K.cb[m]?fmt(K.cb[m]):''}</td><td class="sub">${pctTxt(K.pctb[m])}</td><td class="sub">${K.personas[m]||''}</td><td>${K.vp[m]?fmt(K.vp[m]):''}</td><td class="edit">${inpPct}</td><td class="edit">${inpImp}</td><td>${(K.imp[m]||K.cb[m])?difTxt(K.imp[m],K.cb[m]):''}</td><td class="sub">${PL[m]?fmt(PL[m]):''}</td><td>${PL[m]||K.imp[m]?difTxt(PL[m],K.imp[m]):''}</td></tr>`; }
   h+=`</tbody><tfoot><tr class="r-total"><td>TOTAL</td><td>${fmt(K.tot.vb)}</td><td>${fmt(K.tot.cb)}</td><td>${pctTxt(K.tot.pctb)}</td><td>${Math.max(0,...K.personas.slice(1))||''} máx.</td><td>${fmt(K.tot.vp)}</td><td>${pctTxt(K.tot.pct)}</td><td>${fmt(K.tot.imp)}</td><td>${difTxt(K.tot.imp,K.tot.cb)}</td><td>${fmt(sum(PL))}</td><td>${difTxt(sum(PL),K.tot.imp)}</td></tr></tfoot>`;
   document.getElementById('tbl-per2-mes').innerHTML=h;
@@ -1508,7 +1508,7 @@ function personasDe(c){
 }
 function tablaPersonas(P){
   const deptos=Object.keys(P).sort((a,b)=>DEPTOS.indexOf(a)-DEPTOS.indexOf(b)), tn=Array(13).fill(0), tf=Array(13).fill(0);
-  const f1=x=>x?x.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1}):'';
+  const f1=x=>x?x.toLocaleString('es-ES',{useGrouping:'always',minimumFractionDigits:1,maximumFractionDigits:1}):'';
   let h='<thead><tr><th>Departamento</th>'+MS.map(m=>`<th>${m}</th>`).join('')+'<th>Máx.</th><th>Media FTE</th></tr></thead><tbody>';
   deptos.forEach(d=>{ const {n,fte}=P[d]; for(let m=1;m<=12;m++){ tn[m]+=n[m]; tf[m]+=fte[m]; }
     h+=`<tr><td>${d}</td>${MS.map((_,i)=>`<td>${n[i+1]?`${n[i+1]} <span class="sub">(${f1(fte[i+1])})</span>`:''}</td>`).join('')}<td class="acc">${Math.max(0,...n.slice(1))}</td><td class="sub">${f1(fte.slice(1).reduce((a,b)=>a+b,0)/12)}</td></tr>`; });
@@ -1528,7 +1528,7 @@ function renderPerResumen(K){
   const ssp=(D.params.ss_pct||0)/100;
   Object.keys(K.depto).sort((a,b)=>DEPTOS.indexOf(a)-DEPTOS.indexOf(b)).forEach(d=>{ const a=K.depto[d]; h+=`<tr><td>${d} <span class="sub">con SS</span></td>${a.slice(1).map(x=>`<td>${x?fmt(x*(1+ssp)):''}</td>`).join('')}<td class="acc">${fmt(sum(a)*(1+ssp))}</td></tr>`; });
   h+=`<tr class="r-total"><td>Personas</td>${K.personas.slice(1).map(x=>`<td>${x||''}</td>`).join('')}<td>${Math.max(0,...K.personas.slice(1))} máx.</td></tr>`;
-  h+=`<tr class="r-total"><td>Horas</td>${K.horas.slice(1).map(x=>`<td>${x?x.toLocaleString('es-ES'):''}</td>`).join('')}<td>${sum(K.horas).toLocaleString('es-ES')}</td></tr>`;
+  h+=`<tr class="r-total"><td>Horas</td>${K.horas.slice(1).map(x=>`<td>${x?x.toLocaleString('es-ES',{useGrouping:'always'}):''}</td>`).join('')}<td>${sum(K.horas).toLocaleString('es-ES',{useGrouping:'always'})}</td></tr>`;
   h+=`<tr><td>640000000 Salarios</td>${K.salarios.slice(1).map(x=>`<td>${x?fmt(x):''}</td>`).join('')}<td class="acc">${fmt(sum(K.salarios))}</td></tr>`;
   h+=`<tr><td>640000001 Finiquitos</td>${K.finiq.slice(1).map(x=>`<td>${x?fmt(x):''}</td>`).join('')}<td class="acc">${fmt(sum(K.finiq))}</td></tr>`;
   h+=`<tr><td>642000000 Seguridad Social</td>${K.ss.slice(1).map(x=>`<td>${x?fmt(x):''}</td>`).join('')}<td class="acc">${fmt(sum(K.ss))}</td></tr>`;
