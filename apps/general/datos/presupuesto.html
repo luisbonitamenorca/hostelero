@@ -186,6 +186,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
       <div class="side-badge" id="side-badge">—</div>
     </div>
     <nav class="tabs">
+      <button class="tab" onclick="showTab('pautas',this)">📅 Pautas</button>
       <button class="tab active" onclick="showTab('ingresos',this)">💶 Ingresos</button>
       <button class="tab" onclick="irResumenIngresos(this)">📈 Resumen ingresos</button>
       <button class="tab" onclick="showTab('compras',this)">🛒 Compras</button>
@@ -196,7 +197,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v6.0</div>
+      <div class="side-version">Presupuesto · v6.1</div>
     </div>
   </aside>
 
@@ -220,6 +221,16 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
   <div class="content">
 
   <!-- ══ INGRESOS ══ -->
+  <!-- ══ PAUTAS ══ -->
+  <section class="section" id="sec-pautas">
+    <div class="toolbar">
+      <span class="sub">Pautas de apertura de <b id="pautas-anio"></b> por centro: tramos con fechas, días de la semana y horarios de local y cocina. Son la fuente única de la que salen los <b>días abiertos</b> del presupuesto (y, desde aquí, Reservas, RRHH y Agentes). Un tramo marcado como <b>cierre</b> manda sobre los demás (fiestas, descansos). Pulsa <b>Generar días</b> para pasar los tramos al calendario del centro; las excepciones de un día concreto se retocan después en Ingresos › Pauta.</span>
+      <div style="flex:1"></div>
+      <button class="btn" onclick="generarPautaTodos()" title="Genera los días abiertos de todos los centros que tengan tramos">Generar días de todos</button>
+    </div>
+    <div id="pautas-body"></div>
+  </section>
+
   <section class="section active" id="sec-ingresos">
     <div class="toolbar">
       <div class="seg" id="seg-ing">
@@ -247,7 +258,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     <div id="sub-pauta" style="display:none">
       <div class="card">
         <div class="card-title">Pauta de apertura · <span id="pauta-centro"></span></div>
-        <div class="card-sub">Cada clic en un día pasa al estado siguiente: cerrado → mediodía → mediodía y noche → solo noche → cerrado. Si arrastras, pinta los demás días con el estado al que acabas de llegar. Para rangos y «todo el año», elige el estado en «Abrir con» y define el rango y los días de cierre semanal. Un día cerrado presupuesta 0 (salvo que esté en manual). Sin pauta definida, el día se considera abierto a mediodía.</div>
+        <div class="card-sub">Las pautas se definen por tramos en la pestaña <b>Pautas</b>; aquí se retocan las excepciones de días concretos. Cada clic en un día pasa al estado siguiente: cerrado → mediodía → mediodía y noche → solo noche → cerrado. Si arrastras, pinta los demás días con el estado al que acabas de llegar. Para rangos y «todo el año», elige el estado en «Abrir con» y define el rango y los días de cierre semanal. Un día cerrado presupuesta 0 (salvo que esté en manual). Sin pauta definida, el día se considera abierto a mediodía.</div>
         <div class="pauta-tools">
           <span class="toolbar-label">Abrir con:</span>
           <div class="seg" id="pauta-modo">
@@ -642,7 +653,7 @@ let tabActual='ingresos';
 // Acceso directo desde el menú lateral a Ingresos → Resumen (base vs presupuesto)
 function irResumenIngresos(btn){ showTab('ingresos',btn); setSub('resumen',document.querySelector('#seg-ing button:last-child')); }
 function showTab(id,btn){ tabActual=id; document.querySelectorAll('.section').forEach(s=>s.classList.remove('active')); document.getElementById('sec-'+id).classList.add('active'); document.querySelectorAll('.side-nav .tab').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); renderTab(); }
-function renderTab(){ if(!D) return; if(tabActual==='ingresos') renderIngresos(); if(tabActual==='compras') renderCompras(); if(tabActual==='personal') renderPersonal(); if(tabActual==='gastos') renderGastos(); if(tabActual==='resumen') renderResumen(); if(tabActual==='ajustes') renderAjustes(); }
+function renderTab(){ if(!D) return; if(tabActual==='pautas') renderPautas(); if(tabActual==='ingresos') renderIngresos(); if(tabActual==='compras') renderCompras(); if(tabActual==='personal') renderPersonal(); if(tabActual==='gastos') renderGastos(); if(tabActual==='resumen') renderResumen(); if(tabActual==='ajustes') renderAjustes(); }
 const SUBS_PER=['pct','plantilla','resumen','semana','personas','todos'];
 function setSubPer(s,btn){ subPer=s; document.querySelectorAll('#seg-per button').forEach((b,i)=>b.classList.toggle('active',SUBS_PER[i]===s)); SUBS_PER.forEach(k=>document.getElementById('per-'+k).style.display=(k===s?'':'none')); ['plantilla','pct'].forEach(k=>document.getElementById('per-tools-'+k).style.display=(k===s?'':'none')); renderPersonal(); }
 // Modo de cálculo del personal de cada centro: 1 Detallado (puestos por periodo), 2 Por porcentajes. El antiguo 3 (cargos) se trata como 1.
@@ -687,7 +698,7 @@ async function cambiarVersion(id){
   try{
     loading(true,`Cargando ${V.ejercicio}…`); status('loading','cargando');
     const q = `version_id=eq.${V.id}`;
-    const [pauta, subida, mix, dia, params, compras, plantilla, horas, gastosMan, conv, per2, periodos] = await Promise.all([
+    const [pauta, subida, mix, dia, params, compras, plantilla, horas, gastosMan, conv, per2, periodos, tramos] = await Promise.all([
       sbAll(`pre_pauta?${q}&select=centro,fecha,abierto,servicio,hora_apertura,hora_cierre,nota`),
       sbAll(`pre_subida_mes?${q}&select=centro,mes,pct`),
       sbAll(`pre_mix_familia?${q}&select=centro,familia,pct,pct_ref`),
@@ -700,10 +711,12 @@ async function cambiarVersion(id){
       sbFetch(`pre_convenio?cuenta_id=eq.${CUENTA_ID}&select=id,vigente_desde,nivel,categorias,bruto_mensual&order=vigente_desde,nivel`),
       sbAll(`pre_personal2?${q}&select=centro,mes,pct,importe`),
       sbAll(`pre_periodos?${q}&select=id,centro,desde,hasta,orden&order=desde`),
+      sbAll(`pre_tramos?${q}&select=*&order=centro,desde,orden`),
     ]);
-    D = { pauta:{}, subida:{}, mix:{}, dia:{}, params:{}, compras:{}, plantilla:[], horas:{}, gastosManual:{}, gastos:{}, coef:{}, per2:{}, periodos:{} };
+    D = { pauta:{}, subida:{}, mix:{}, dia:{}, params:{}, compras:{}, plantilla:[], horas:{}, gastosManual:{}, gastos:{}, coef:{}, per2:{}, periodos:{}, tramos:{} };
     periodos.forEach(p=>{ (D.periodos[p.centro] ||= []).push({...p}); });
-    delPeriodos=new Set();
+    delPeriodos=new Set(); delTramos=new Set();
+    tramos.forEach(t=>{ (D.tramos[t.centro] ||= []).push({...t, dias:(t.dias||[]).map(Number)}); });
     per2.forEach(r=>{ (D.per2[r.centro] ||= {})[+r.mes]={ pct:r.pct==null?null:+r.pct, importe:r.importe==null?null:+r.importe }; });
     NOM=null;
     const coefRows = await sbAll(`pre_coef_cuenta?${q}&select=centro,cuenta,coef`);
@@ -849,6 +862,65 @@ function autoDia(f){
 
 // ── pauta ──
 let paint=null;
+// ───────────────────────────── PAUTAS POR TRAMOS ─────────────────────────────
+let delTramos=new Set();
+const DOW_NOM=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const hhmm=t=>t?String(t).slice(0,5):'';
+function tramosDe(c){ return ((D.tramos&&D.tramos[c])||[]).filter(t=>!delTramos.has(t.id)).slice().sort((a,b)=>(a.cerrado?1:0)-(b.cerrado?1:0)||(a.desde<b.desde?-1:a.desde>b.desde?1:0)||((a.orden||0)-(b.orden||0))); }
+// Servicio que implica el horario del tramo: cierre a las 20:00 o después = mediodía y noche; apertura a partir de las 18:00 = solo noche
+function servicioTramo(t){ if(t.cerrado) return 'cerrado'; const ha=hhmm(t.hora_apertura), hc=hhmm(t.hora_cierre); if(ha && ha>='18:00') return 'noche'; if(hc && hc>='20:00') return 'mediodia_noche'; return 'mediodia'; }
+// Días del año según los tramos del centro: {fecha:{servicio,hora_apertura,hora_cierre}}
+function simularPauta(c){ const out={}, tr=tramosDe(c); fechasAnio(V.ejercicio).forEach(f=>{ const d=dow(f); let r=null; tr.forEach(t=>{ if(f<t.desde||f>t.hasta) return; if(t.cerrado){ r={servicio:'cerrado'}; return; } if(r&&r.servicio==='cerrado') return; if(!(t.dias||[]).includes(d)) return; r={servicio:servicioTramo(t),hora_apertura:t.hora_apertura||null,hora_cierre:t.hora_cierre||null}; }); out[f]=r||{servicio:'cerrado'}; }); return out; }
+function difPauta(c){ const S=simularPauta(c); const fs=fechasAnio(V.ejercicio); return { sim:fs.filter(f=>S[f].servicio!=='cerrado').length, cur:fs.filter(f=>servicioDe(c,f)!=='cerrado').length, dif:fs.filter(f=>S[f].servicio!==servicioDe(c,f)).length, S }; }
+function renderPautas(){
+  const y=V.ejercicio; document.getElementById('pautas-anio').textContent=y; let h='';
+  CENTROS.forEach(c=>{ const tr=tramosDe(c), R=difPauta(c), hayPauta=Object.keys(D.pauta[c]||{}).length>0;
+    h+=`<div class="card" style="margin-bottom:12px"><div class="card-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">${c} <span class="sub" style="font-weight:400">${tr.length?`${tr.length} tramos · ${R.sim} días abiertos según tramos`:'sin tramos'}${hayPauta?` · calendario actual ${R.cur} días${tr.length?(R.dif?` · <b style="color:var(--red)">${R.dif} días distintos</b>`:' · <b style="color:var(--green)">coincide</b>'):''}`:' · sin calendario'}</span><div style="flex:1"></div><button class="btn" onclick="addTramo('${c}')">+ Tramo</button> <button class="btn" onclick="addTramo('${c}',true)" title="Tramo de cierre: fiesta, descanso… manda sobre los demás">+ Cierre</button> ${hayPauta?`<button class="btn" onclick="deducirTramos('${c}')" title="Sustituye los tramos por los que se deducen del calendario actual (semanas con el mismo patrón)">Deducir del calendario</button>`:''} <button class="btn ${tr.length&&R.dif?'btn-g':''}" onclick="generarPauta('${c}')" ${tr.length?'':'disabled'} title="Pasa los tramos al calendario de días abiertos del centro y recalcula sus ingresos">Generar días</button></div>`;
+    if(tr.length){
+      h+=`<div class="tbl-wrap" style="max-height:none"><table class="g"><thead><tr><th>Desde</th><th>Hasta</th>${DOW_NOM.map(d=>`<th style="text-align:center">${d}</th>`).join('')}<th>Apertura</th><th>Cierre</th><th title="Horario de cocina (primer servicio o ininterrumpido)">Cocina</th><th title="Segundo servicio de cocina (noche)">Cocina 2º</th><th>Servicio</th><th>Días</th><th>Nota</th><th></th></tr></thead><tbody>`;
+      tr.forEach(t=>{ const S=R.S, n=Object.keys(S).filter(f=>f>=t.desde&&f<=t.hasta&&!t.cerrado&&(t.dias||[]).includes(dow(f))&&S[f].servicio!=='cerrado').length, nc=t.cerrado?Object.keys(S).filter(f=>f>=t.desde&&f<=t.hasta).length:0;
+        const tm=(k,w=78)=>`<input type="time" class="inp" style="height:26px;width:${w}px" value="${hhmm(t[k])}" ${t.cerrado?'disabled':''} onchange="setTramo('${t.id}','${k}',this.value)">`;
+        h+=`<tr${t.cerrado?' style="background:var(--red-bg)"':''}><td class="edit"><input type="date" class="inp" style="height:26px;width:125px" value="${t.desde}" onchange="setFechaTramo('${t.id}','desde',this)" onblur="setFechaTramo('${t.id}','desde',this,true)"></td>
+          <td class="edit"><input type="date" class="inp" style="height:26px;width:125px" value="${t.hasta}" onchange="setFechaTramo('${t.id}','hasta',this)" onblur="setFechaTramo('${t.id}','hasta',this,true)"></td>
+          ${[1,2,3,4,5,6,7].map(d=>`<td class="edit" style="text-align:center"><input type="checkbox" ${(t.dias||[]).includes(d)?'checked':''} ${t.cerrado?'disabled':''} onchange="toggleDiaTramo('${t.id}',${d},this.checked)"></td>`).join('')}
+          <td class="edit">${tm('hora_apertura')}</td><td class="edit">${tm('hora_cierre')}</td>
+          <td class="edit" style="white-space:nowrap">${tm('cocina1_desde',70)}–${tm('cocina1_hasta',70)}</td><td class="edit" style="white-space:nowrap">${tm('cocina2_desde',70)}–${tm('cocina2_hasta',70)}</td>
+          <td>${t.cerrado?'<b style="color:var(--red)">cierre</b>':SERVICIOS[servicioTramo(t)]}</td><td class="acc">${t.cerrado?`<span style="color:var(--red)">−${nc}</span>`:n}</td>
+          <td class="edit"><input type="text" style="width:160px;text-align:left" value="${(t.nota||'').replace(/"/g,'&quot;')}" placeholder="nota" onchange="setTramo('${t.id}','nota',this.value)"></td>
+          <td style="white-space:nowrap"><span class="chip" style="cursor:pointer" title="Duplicar tramo" onclick="dupTramo('${t.id}')">⧉</span> <span class="chip" style="cursor:pointer;color:var(--red)" onclick="delTramo('${t.id}')">quitar</span></td></tr>`; });
+      h+=`</tbody></table></div>`;
+    }
+    h+=`</div>`; });
+  document.getElementById('pautas-body').innerHTML=h;
+}
+function tramoDe(id){ for(const c of Object.keys(D.tramos)){ const t=D.tramos[c].find(x=>x.id===id); if(t) return t; } return null; }
+function addTramo(c,cerrado){ const y=String(V.ejercicio), tr=tramosDe(c).filter(t=>!t.cerrado), last=tr[tr.length-1]; const desde=last?addDays(last.hasta,1):`${y}-04-01`; const hasta=cerrado?desde:(addDays(desde,30)>`${y}-12-31`?`${y}-12-31`:addDays(desde,30));
+  (D.tramos[c] ||= []).push({id:crypto.randomUUID(),centro:c,desde:desde>`${y}-12-31`?`${y}-12-01`:desde,hasta:hasta>`${y}-12-31`?`${y}-12-31`:hasta,dias:[1,2,3,4,5,6,7],hora_apertura:last?last.hora_apertura:null,hora_cierre:last?last.hora_cierre:null,cocina1_desde:last?last.cocina1_desde:null,cocina1_hasta:last?last.cocina1_hasta:null,cocina2_desde:null,cocina2_hasta:null,cerrado:!!cerrado,nota:null,orden:(D.tramos[c].length||0)+1,_dirty:true});
+  markDirty('tramos'); renderPautas(); }
+function dupTramo(id){ const t=tramoDe(id); if(!t) return; const L=D.tramos[t.centro]; L.splice(L.indexOf(t)+1,0,{...t,id:crypto.randomUUID(),dias:[...(t.dias||[])],desde:addDays(t.hasta,1),hasta:addDays(t.hasta,1)>`${V.ejercicio}-12-31`?`${V.ejercicio}-12-31`:addDays(t.hasta,1),_dirty:true}); markDirty('tramos'); renderPautas(); }
+function delTramo(id){ const t=tramoDe(id); if(!t) return; if(!confirm('¿Quitar este tramo?')) return; delTramos.add(id); markDirty('tramos'); renderPautas(); }
+function setTramo(id,k,v){ const t=tramoDe(id); if(!t) return; t[k]=v||null; t._dirty=true; markDirty('tramos'); renderPautas(); }
+function setFechaTramo(id,k,el,blur){ const t=tramoDe(id); if(!t) return; const v=el.value, completa=v&&+v.slice(0,4)>=2000; if(blur){ el.value=t[k]; renderPautas(); return; } if(!completa||v===t[k]) return; t[k]=v; t._dirty=true; markDirty('tramos'); }
+function toggleDiaTramo(id,d,on){ const t=tramoDe(id); if(!t) return; const S=new Set(t.dias||[]); if(on) S.add(d); else S.delete(d); t.dias=[...S].sort(); t._dirty=true; markDirty('tramos'); renderPautas(); }
+// Pasa los tramos al calendario de días (pre_pauta) y recalcula los ingresos del centro
+function generarPauta(c,silencioso){ const tr=tramosDe(c); if(!tr.length) return; const R=difPauta(c);
+  if(!silencioso && Object.keys(D.pauta[c]||{}).length && !confirm(`Generar el calendario de ${c} desde sus ${tr.length} tramos: ${R.sim} días abiertos (ahora ${R.cur}; cambian ${R.dif} días). Los retoques de días sueltos se pierden. ¿Seguir?`)) return;
+  const P=(D.pauta[c] ||= {}); fechasAnio(V.ejercicio).forEach(f=>{ const s=R.S[f]; P[f]={...(P[f]||{}),centro:c,fecha:f,servicio:s.servicio,abierto:s.servicio!=='cerrado',hora_apertura:s.hora_apertura||null,hora_cierre:s.hora_cierre||null}; });
+  markDirty('pauta'); recalcularCentro(c,true); if(!silencioso){ renderPautas(); toast(`${c}: ${R.sim} días abiertos generados`); } }
+function generarPautaTodos(){ const cs=CENTROS.filter(c=>tramosDe(c).length); if(!cs.length) return toast('Ningún centro tiene tramos',true); if(!confirm(`Generar el calendario de ${cs.join(', ')} desde sus tramos? Los retoques de días sueltos se pierden.`)) return; cs.forEach(c=>generarPauta(c,true)); renderPautas(); toast('Calendarios generados'); }
+// Deduce tramos del calendario actual: agrupa semanas (L-D) con el mismo patrón de días/servicio/horario; las semanas truncadas se unen a la vecina
+function deducirTramos(c){
+  const y=V.ejercicio, fs=fechasAnio(y); if(tramosDe(c).length && !confirm(`Sustituir los tramos de ${c} por los deducidos del calendario actual?`)) return;
+  const weeks=[]; let w=null; fs.forEach(f=>{ const d=dow(f); if(!w||d===1){ w={ini:f,fin:f,dias:{}}; weeks.push(w); } w.fin=f; const sv=servicioDe(c,f); if(sv!=='cerrado'){ const p=(D.pauta[c]||{})[f]||{}; w.dias[d]={sv,ha:hhmm(p.hora_apertura)||null,hc:hhmm(p.hora_cierre)||null}; } });
+  const sig=w=>JSON.stringify(Object.keys(w.dias).sort().map(d=>[+d,w.dias[d].sv,w.dias[d].ha,w.dias[d].hc]));
+  const runs=[]; weeks.forEach(w=>{ const s=sig(w), last=runs[runs.length-1]; if(last&&last.sig===s){ last.weeks.push(w); return; } runs.push({sig:s,weeks:[w]}); });
+  const subset=(a,b)=>{ const A=JSON.parse(a), B=JSON.parse(b).map(x=>JSON.stringify(x)); return A.length>0 && A.every(x=>B.includes(JSON.stringify(x))); };
+  for(let i=0;i<runs.length;i++){ if(runs[i].weeks.length>1) continue; const prev=runs[i-1], next=runs[i+1]; if(next&&subset(runs[i].sig,next.sig)){ next.weeks.unshift(...runs[i].weeks); runs.splice(i,1); i--; } else if(prev&&subset(runs[i].sig,prev.sig)){ prev.weeks.push(...runs[i].weeks); runs.splice(i,1); i--; } }
+  const nuevos=[]; runs.forEach(r=>{ const S=JSON.parse(r.sig); if(!S.length) return; const a=r.weeks[0].ini, z=r.weeks[r.weeks.length-1].fin; const abiertos=fs.filter(f=>f>=a&&f<=z&&servicioDe(c,f)!=='cerrado'); if(!abiertos.length) return; const desde=abiertos[0], hasta=abiertos[abiertos.length-1];
+    const grupos={}; S.forEach(([d,sv,ha,hc])=>{ (grupos[[sv,ha,hc].join('|')] ||= {sv,ha,hc,dias:[]}).dias.push(d); });
+    Object.values(grupos).forEach(g=>nuevos.push({id:crypto.randomUUID(),centro:c,desde,hasta,dias:g.dias.sort(),hora_apertura:g.ha,hora_cierre:g.hc,cocina1_desde:null,cocina1_hasta:null,cocina2_desde:null,cocina2_hasta:null,cerrado:false,nota:null,orden:nuevos.length+1,_dirty:true})); });
+  tramosDe(c).forEach(t=>delTramos.add(t.id)); D.tramos[c]=nuevos; markDirty('tramos'); renderPautas(); toast(`${c}: ${nuevos.length} tramos deducidos`);
+}
 function renderPauta(){
   const y=V.ejercicio, P=D.pauta[centro]||{}, hoy=iso(new Date());
   let abiertos=0, cerrados=0, dos=0, noches=0;
@@ -1730,6 +1802,12 @@ async function guardar(){
     if(dirtySet.has('params')){
       await sbUpsert('pre_parametros',Object.keys(D.params).map(k=>({version_id:vid,clave:k,valor:D.params[k]})),'version_id,clave');
     }
+    if(dirtySet.has('tramos')){
+      for(const id of delTramos) await sbDelete('pre_tramos',`id=eq.${id}`); delTramos=new Set();
+      const rows=[]; Object.keys(D.tramos).forEach(c=>D.tramos[c].forEach((t,i)=>{ if(t._dirty) rows.push({id:t.id,version_id:vid,centro:c,desde:t.desde,hasta:t.hasta,dias:t.dias||[],hora_apertura:t.hora_apertura||null,hora_cierre:t.hora_cierre||null,cocina1_desde:t.cocina1_desde||null,cocina1_hasta:t.cocina1_hasta||null,cocina2_desde:t.cocina2_desde||null,cocina2_hasta:t.cocina2_hasta||null,cerrado:!!t.cerrado,nota:t.nota||null,orden:i+1}); }));
+      if(rows.length) await sbUpsert('pre_tramos',rows,'id');
+      Object.keys(D.tramos).forEach(c=>D.tramos[c].forEach(t=>{ delete t._dirty; }));
+    }
     if(dirtySet.has('periodos')){
       for(const id of delPeriodos) await sbDelete('pre_periodos',`id=eq.${id}`);
       Object.keys(D.periodos).forEach(c=>{ D.periodos[c]=D.periodos[c].filter(p=>!delPeriodos.has(p.id)); }); delPeriodos=new Set();
@@ -1916,6 +1994,8 @@ async function crearVersion(){
       if(par.length) await sbInsert('pre_parametros',par.map(r=>({...r,version_id:vid})));
       if(coef.length) await sbInsert('pre_coef_cuenta',coef.map(r=>({...r,version_id:vid})));
       const p2=await sbAll(`pre_personal2?${q}&select=centro,mes,pct,importe`); if(p2.length) await sbInsert('pre_personal2',p2.map(r=>({...r,version_id:vid})));
+      const trs=await sbAll(`pre_tramos?${q}&select=*`); const shiftT=pv?(ej-pv.ejercicio)*364:0;
+      if(trs.length) await sbInsert('pre_tramos',trs.map(t=>({...t,id:crypto.randomUUID(),version_id:vid,desde:addDays(t.desde,shiftT),hasta:addDays(t.hasta,shiftT)})));
       const pers=await sbAll(`pre_periodos?${q}&select=id,centro,desde,hasta,orden`);
       const mapP={}; pers.forEach(p=>mapP[p.id]=crypto.randomUUID());
       const shiftP=pv?(ej-pv.ejercicio)*364:0;

@@ -116,3 +116,10 @@ parte en dos tramos. Los periodos se crean solos desde la pauta la primera vez y
 Circuito recomendado: primero Por porcentajes para fijar el objetivo, después Detallado para repartirlo persona a
 persona; bajo la tabla hay un resumen por mes que compara el coste con ese objetivo y con el real del año anterior.
 El selector de modo decide cuál va al PyG.
+
+**Pautas (primera pestaña).** Cada centro tiene tramos de apertura: fechas desde/hasta, días de la semana, horario del
+local y de la cocina. Un tramo «cierre» (fiesta, descanso) cierra esos días aunque otro tramo los abra. La cabecera
+de cada centro dice cuántos días abiertos salen de los tramos y en cuántos días difiere del calendario actual.
+«Generar días» pasa los tramos al calendario del centro y recalcula sus ingresos; después, los días sueltos
+(festivos, cierres puntuales) se retocan en Ingresos › Pauta. «Deducir del calendario» crea tramos a partir del
+calendario que ya tengas.

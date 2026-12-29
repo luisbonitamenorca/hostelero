@@ -220,3 +220,16 @@ ventas, %, objetivo del modo Por porcentajes, diferencia, real base). El modo **
 método 2. `metodoDe` devuelve 1 o 2 (un 3 guardado se trata como 1); `MODO_NOMBRE` para los textos. Se retiran
 `calcCargos`, el CRUD de cargos y la carga/guardado de `pre_cargos` y `pre_cargos_periodo` (las tablas siguen en la
 base, vacías; se pueden borrar en una migración posterior). Las etiquetas M1/M2/M3 desaparecen.
+
+## v6.1 — Pestaña Pautas por tramos (29-12-2026)
+Nueva sección `sec-pautas`, primera del menú. Tabla `pre_tramos` (migración 20261229120000, aplicada): por versión y
+centro, desde/hasta, `dias int[]` (1 lunes … 7 domingo), horario de local (`hora_apertura/cierre`), cocina
+(`cocina1_*`, `cocina2_*`), `cerrado` (tramo de cierre que manda sobre los demás), nota y orden. `D.tramos[centro]`;
+dirty `tramos`; se copian con la versión desplazados 364 días. `servicioTramo(t)`: apertura ≥ 18:00 → noche; cierre
+≥ 20:00 → mediodía y noche; si no, mediodía. `simularPauta(c)` da el día a día según tramos y `difPauta(c)` lo
+compara con el calendario actual (días distintos en la cabecera de cada centro). `generarPauta(c)` escribe
+`D.pauta[c]` (servicio, abierto, horas) para todo el año, marca `pauta` y recalcula ingresos del centro;
+`generarPautaTodos()`. `deducirTramos(c)` agrupa semanas L-D con el mismo patrón (días, servicio, horas) y une las
+semanas truncadas a la vecina para crear tramos desde el calendario actual. Cargados los tramos del documento
+«PAUTAS 2027.docx» (Binifadet, Tamarindos, Bar, Tirant) y deducidos los de Tienda; Bodega sin tramos (su calendario
+es irregular). Los días NO se han regenerado: lo decide Luis con «Generar días».
