@@ -125,3 +125,6 @@ de cada centro dice cuántos días abiertos salen de los tramos y en cuántos d�
 calendario que ya tengas.
 «⬇ PDF para equipos» (o «⬇ PDF» en un centro) abre una hoja con las pautas escritas en claro, lista para guardar como
 PDF desde el diálogo de impresión y enviarla a los equipos o a un prescriptor.
+**Venta online.** En Pautas, «+ Online» añade a un centro una línea de venta online (fechas y texto para el PDF) que
+no abre días en el calendario. En Ingresos › Pauta, la casilla «vende online» hace que los días cerrados del local
+conserven la venta (la online) al recalcular, y en el diario aparecen como «solo online».

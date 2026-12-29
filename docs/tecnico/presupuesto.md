@@ -255,3 +255,11 @@ manuales mientras las manuales ya traían esas ventas (total 872.829 €). Se de
 importe real de 2026 del MISMO día del calendario (enero–octubre real; noviembre–diciembre del presupuesto 2026, como
 hace la base), marcados manual=true donde hay importe (126 días) para que la pauta no los ponga a 0. Total 628.769 €,
 mes a mes igual a 2026. pre_ingresos regenerado por familias.
+
+## v6.4 — Venta online (29-12-2026)
+`pre_tramos.canal` ('local' | 'online', migración 20261229150000, aplicada). Los tramos online no abren días
+(`tramosDe` los excluye; `tramosOnline(c)` los da): fila verde propia en Pautas con fechas y texto, botón «+ Online»,
+línea «Venta online: abierta todo el año…» en el PDF. Parámetro `online_<CENTRO>` = 1 (`vendeOnline(c)`, casilla en
+Ingresos › Pauta): `recalcularCentro` no pone a 0 los días cerrados por pauta sino base × (1+subida), y el diario los
+etiqueta «solo online». Tienda: tramo online y parámetro cargados; recálculo con online 448.142 € (manual actual
+447.863), sin online perdería 42.500 €.
