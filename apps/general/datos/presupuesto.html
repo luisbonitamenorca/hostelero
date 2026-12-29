@@ -968,7 +968,7 @@ ul.tramos{margin:0;padding-left:18px;font-size:13.5px;line-height:1.55}ul.tramos
 <div class="noprint">Para guardar como PDF: <button onclick="window.print()">Imprimir / Guardar PDF</button> y elige «Guardar como PDF» en el destino.</div>
 <h1>Pautas de apertura ${y}</h1><p class="sub">Bonita Menorca · ${solo?NOMBRE_CENTRO[solo]||solo:'todos los centros'} · emitido el ${hoy}</p>
 ${body}<p class="pie">Horarios de apertura al público; la cocina puede cerrar antes. Las fechas pueden ajustarse por festivos o meteorología.</p>
-<script>setTimeout(()=>window.print(),400)<\/script></body></html>`;
+<script>setTimeout(()=>window.print(),400)<\/script><\/body><\/html>`;   // cierres escapados: el servidor inyecta el vigilante en el primer </body> del fichero
   const w=window.open('','_blank'); if(!w) return toast('El navegador ha bloqueado la ventana; permite ventanas emergentes',true); w.document.open(); w.document.write(html); w.document.close();
 }
 function renderPauta(){

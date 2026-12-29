@@ -52,7 +52,10 @@ export async function servirHtmlModulo(
   for (const [marca, valor] of Object.entries(reemplazos)) {
     html = html.replace(marca, valor);
   }
-  html = html.replace("</body>", VIGILANTE);
+  // Siempre en el ÚLTIMO </body>: un </body> literal dentro de un script del módulo (p. ej. una plantilla HTML
+  // para imprimir) rompía la página al inyectar el vigilante ahí.
+  const iBody = html.lastIndexOf("</body>");
+  html = iBody >= 0 ? html.slice(0, iBody) + VIGILANTE + html.slice(iBody + "</body>".length) : html + VIGILANTE;
   // Banda de Jano (logo · módulo · cuenta · Inicio · Salir), la misma que la
   // cabecera de los módulos React, justo al abrir el body.
   if (cabecera) html = html.replace(/<body[^>]*>/, (m) => m + bandaJano(cabecera));
