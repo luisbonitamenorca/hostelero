@@ -108,3 +108,8 @@ los brutos manuales suben lo mismo (3,5 %) salvo que escribas otro importe en la
 
 Cada puesto y cada cargo tiene un «Contrato»: **Fijo** (sin finiquito) o **Fijo disc.** (finiquito al terminar). Los
 que van todo el año están marcados como fijos.
+
+**Circuito recomendado (embudo):** primero el método 2 (% o importe) para fijar el objetivo mensual; después el 3
+(cargos por periodo) para repartirlo en cargos y pautas; y por último el 1 (puestos) solo si hace falta ajustar a
+personas concretas. Bajo la tabla de cargos hay un resumen por mes que compara el coste con el objetivo del método 2 y
+con el real del año anterior.

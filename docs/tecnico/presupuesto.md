@@ -194,3 +194,10 @@ en ambas tablas; los puestos y cargos nuevos nacen fijos cuando van todo el año
 como «BINIFADET COCINA», «PRODUCCION»… `deptoNormal(depto, centro)` los traduce (PRODUCCION → COCINA; si no hay
 coincidencia, `deptoDefecto`) al leer las nóminas, y `filasGastosDerivadas` agrupa por departamento válido antes de
 escribir pre_nominas.
+
+## v5.5 — Método 3: pie visible y resumen por mes (29-12-2026)
+El pie de `tbl-cargos` usaba una celda `colspan=9` que, al ser la primera columna sticky, tapaba los periodos de la
+izquierda al desplazar la tabla: ahora la celda fija es estrecha («Personas» / «Bruto») y el resto es un relleno.
+`renderCargosMes(K)` pinta `tbl-cargos-mes` bajo la tabla: personas (máx. del mes), horas/semana, salarios,
+finiquitos, SS, coste, ventas previstas, % personal/ventas, objetivo del método 2 en € y %, diferencia (rojo = por
+encima) y real del año base en € y %. El ratio se omite en meses con ventas ≤ 1.000 €.

@@ -196,7 +196,7 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     </nav>
     <div class="side-foot">
       <div class="side-status"><div class="status-dot ok" id="status-dot"></div><span id="status-label">—</span></div>
-      <div class="side-version">Presupuesto · v5.4</div>
+      <div class="side-version">Presupuesto · v5.5</div>
     </div>
   </aside>
 
@@ -380,6 +380,9 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
         <div class="card-title">Método 3 · Cargos por periodo · <span id="per-centro5"></span></div>
         <div class="card-sub" id="per-cargos-sub"></div>
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-cargos"></table></div>
+        <div class="card-title" style="margin-top:18px">Resumen por mes</div>
+        <div class="card-sub">Personas = máximo de cada cargo en los periodos que tocan el mes. Coste = salarios + finiquitos + SS. El <b>objetivo</b> es lo que da el método 2 (% o importe) para este centro; la diferencia en rojo es gasto por encima del objetivo.</div>
+        <div class="tbl-wrap"><table class="g" id="tbl-cargos-mes"></table></div>
       </div>
     </div>
 
@@ -1371,7 +1374,7 @@ function setCant(id,pid,v){ const g=D.cargos.find(x=>x.id===id); if(!g) return; 
 function renderCargos(){
   const c=centro, y=V.ejercicio, per=periodosDe(c), kg=cargosDe(c), K=calcCargos(c), ssp=(D.params.ss_pct||0)/100, dm=f=>f?`${f.slice(8)}/${f.slice(5,7)}`:'', e=etqBruto();
   document.getElementById('per-cargos-sub').innerHTML=`Como el Excel: filas = cargos tipo (puesto, nivel o bruto manual, jornada) y columnas = <b>periodos</b> con fecha desde/hasta (edítalas en la cabecera); en cada celda, la <b>cantidad de personas</b>. Coste = cantidad × bruto × 12/365 × jornada/40 (+ % horas) × días del periodo. Cuando la cantidad de un cargo <b>fijo discontinuo</b> baja de un periodo al siguiente, o al acabar el último, los que se van generan <b>finiquito</b> (${D.params.finiquito_pct} % de su bruto acumulado). SS: ${D.params.ss_pct} %.${cambioConvenio()?` Cambio de convenio el ${cambioConvenio().split('-').reverse().join('/')}: brutos manuales +${subidaConvenio()} % salvo que pongas otro en «Bruto ${e.b}».`:''}`;
-  if(!per.length){ document.getElementById('tbl-cargos').innerHTML='<tbody><tr><td class="sub">Sin periodos. Pulsa <b>Periodos según pauta</b> o <b>+ Periodo</b>, y después <b>+ Cargo</b>.</td></tr></tbody>'; return; }
+  if(!per.length){ document.getElementById('tbl-cargos').innerHTML='<tbody><tr><td class="sub">Sin periodos. Pulsa <b>Periodos según pauta</b> o <b>+ Periodo</b>, y después <b>+ Cargo</b>.</td></tr></tbody>'; document.getElementById('tbl-cargos-mes').innerHTML=''; return; }
   const thPer=per.map(p=>`<th style="min-width:118px"><div style="display:flex;flex-direction:column;gap:2px;align-items:center"><input type="date" class="inp" style="height:22px;width:112px;font-size:10px" value="${p.desde}" onchange="setPeriodo('${p.id}','desde',this)" onblur="setPeriodo('${p.id}','desde',this,true)"><input type="date" class="inp" style="height:22px;width:112px;font-size:10px" value="${p.hasta}" onchange="setPeriodo('${p.id}','hasta',this)" onblur="setPeriodo('${p.id}','hasta',this,true)"><span class="chip" style="cursor:pointer;color:var(--red)" onclick="delPeriodo('${p.id}')">quitar</span></div></th>`).join('');
   let h=`<thead><tr><th>Depto</th><th>Cargo</th><th>Nivel</th><th>Bruto ${e.a}</th><th>Bruto ${e.b}</th><th>Jornada</th><th title="Fijo: sin finiquito al bajar la cantidad">Contrato</th><th>Horas</th><th>%</th>${thPer}<th>Bruto año</th><th>Finiq.</th><th>SS</th><th>Coste</th><th></th></tr></thead><tbody>`;
   kg.forEach(k=>{ const r=K.emp[k.id]||{anual:0,fin:0,pp:{}};
@@ -1388,9 +1391,33 @@ function renderCargos(){
       <td class="acc">${fmt(r.anual)}</td><td>${r.fin?fmt(r.fin):''}</td><td class="sub">${fmt((r.anual+r.fin)*ssp)}</td><td class="acc">${fmt((r.anual+r.fin)*(1+ssp))}</td>
       <td style="white-space:nowrap"><span class="chip" style="cursor:pointer" title="Duplicar cargo" onclick="dupCargo('${k.id}')">⧉</span> <span class="chip" style="cursor:pointer;color:var(--red)" onclick="delCargo('${k.id}')">quitar</span></td></tr>`; });
   const sum=a=>a.slice(1).reduce((x,y)=>x+y,0), ts=sum(K.salarios), tf=sum(K.finiq), tss=sum(K.ss);
-  h+=`</tbody><tfoot><tr class="r-total"><td colspan="9">Personas por periodo</td>${per.map(p=>`<td>${K.periodo[p.id].personas||''}</td>`).join('')}<td colspan="5"></td></tr>`;
-  h+=`<tr class="r-total"><td colspan="9">Bruto por periodo</td>${per.map(p=>`<td>${K.periodo[p.id].coste?fmt(K.periodo[p.id].coste):''}</td>`).join('')}<td>${fmt(ts)}</td><td>${fmt(tf)}</td><td>${fmt(tss)}</td><td>${fmt(ts+tf+tss)}</td><td></td></tr></tfoot>`;
+  h+=`</tbody><tfoot><tr class="r-total"><td>Personas</td><td colspan="8" class="sub">por periodo</td>${per.map(p=>`<td>${K.periodo[p.id].personas||''}</td>`).join('')}<td colspan="5"></td></tr>`;
+  h+=`<tr class="r-total"><td>Bruto</td><td colspan="8" class="sub">por periodo</td>${per.map(p=>`<td>${K.periodo[p.id].coste?fmt(K.periodo[p.id].coste):''}</td>`).join('')}<td>${fmt(ts)}</td><td>${fmt(tf)}</td><td>${fmt(tss)}</td><td>${fmt(ts+tf+tss)}</td><td></td></tr></tfoot>`;
   document.getElementById('tbl-cargos').innerHTML = kg.length ? h : `<thead><tr><th>Cargo</th>${thPer}</tr></thead><tbody><tr><td class="sub" colspan="${per.length+1}">Sin cargos. Pulsa <b>+ Cargo</b>.</td></tr></tbody>`;
+  renderCargosMes(K);
+}
+// Resumen por mes del método 3: personas, coste, ventas previstas y ratio, frente al objetivo del método 2 y al real del año base
+function renderCargosMes(K){
+  const c=centro, y=V.ejercicio, yb=NOM.ejercicio, R=resumenCentro(c), N=nomDe(c), M2=totalPer(personalMetodo(c,2)), sum=a=>a.slice(1).reduce((x,y)=>x+y,0);
+  const coste=Array(13).fill(0); for(let m=1;m<=12;m++) coste[m]=K.salarios[m]+K.finiq[m]+K.ss[m];
+  const fila=(n,a,f,cls='')=>`<tr${cls?` class="${cls}"`:''}><td>${n}</td>${a.slice(1).map(x=>`<td>${x?f(x):''}</td>`).join('')}<td class="acc">${f(sum(a))}</td></tr>`;
+  const pct=(a,b)=>a.map((x,i)=>b[i]>1000?x/b[i]*100:0);   // sin ratio en meses con ventas residuales
+  let h=`<thead><tr><th>${y}</th>${MS.map(m=>`<th>${m}</th>`).join('')}<th>Total</th></tr></thead><tbody>`;
+  h+=`<tr><td>Personas</td>${K.personas.slice(1).map(x=>`<td>${x||''}</td>`).join('')}<td class="acc">${Math.max(0,...K.personas.slice(1))} <span class="sub">máx.</span></td></tr>`;
+  h+=fila('Horas/semana',K.horas,x=>fmt(x));
+  h+=fila('Salarios brutos',K.salarios,fmt); h+=fila('Finiquitos',K.finiq,fmt); h+=fila('Seguridad Social',K.ss,fmt);
+  h+=fila('Coste personal',coste,fmt,'r-total');
+  h+=fila(`Ventas ${y} previstas`,R.vp,fmt);
+  const pp=pct(coste,R.vp), p2=pct(M2,R.vp), pb=pct(N.coste,R.vb);
+  const tp=R.vp[0]?sum(coste)/R.vp[0]*100:0, t2=R.vp[0]?sum(M2)/R.vp[0]*100:0, tb=R.vb[0]?sum(N.coste)/R.vb[0]*100:0;
+  h+=`<tr class="r-total"><td>% personal / ventas</td>${pp.slice(1).map(x=>`<td>${x?pctTxt(x):''}</td>`).join('')}<td class="acc">${pctTxt(tp)}</td></tr>`;
+  h+=`<tr><td class="sub">Objetivo método 2 (€)</td>${M2.slice(1).map(x=>`<td class="sub">${x?fmt(x):''}</td>`).join('')}<td class="sub">${fmt(sum(M2))}</td></tr>`;
+  h+=`<tr><td class="sub">Objetivo método 2 (%)</td>${p2.slice(1).map(x=>`<td class="sub">${x?pctTxt(x):''}</td>`).join('')}<td class="sub">${pctTxt(t2)}</td></tr>`;
+  const dif=coste.map((x,i)=>x-M2[i]);
+  h+=`<tr><td>Diferencia vs objetivo</td>${dif.slice(1).map((x,i)=>`<td class="${x>0?'neg':''}" style="${x>0?'color:var(--red)':x<0?'color:var(--green)':''}">${(coste[i+1]||M2[i+1])?fmt(x):''}</td>`).join('')}<td class="acc" style="${sum(dif)>0?'color:var(--red)':'color:var(--green)'}">${fmt(sum(dif))}</td></tr>`;
+  h+=`<tr><td class="sub">Real ${yb} (€)</td>${N.coste.slice(1).map(x=>`<td class="sub">${x?fmt(x):''}</td>`).join('')}<td class="sub">${fmt(sum(N.coste))}</td></tr>`;
+  h+=`<tr><td class="sub">Real ${yb} (%)</td>${pb.slice(1).map(x=>`<td class="sub">${x?pctTxt(x):''}</td>`).join('')}<td class="sub">${pctTxt(tb)}</td></tr></tbody>`;
+  document.getElementById('tbl-cargos-mes').innerHTML=h;
 }
 // Personas y equivalentes a jornada completa por departamento y mes: {depto:{n:[13], fte:[13]}}
 function personasDe(c){
