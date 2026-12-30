@@ -464,6 +464,11 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
       <div class="card-sub" id="res-sub"></div>
       <div class="tbl-wrap"><table class="g" id="tbl-resumen"></table></div>
     </div>
+    <div class="card" id="card-res-teso" style="display:none">
+      <div class="card-title" id="res-teso-title">Previsión de tesorería</div>
+      <div class="card-sub" id="res-teso-sub"></div>
+      <div class="tbl-wrap"><table class="g" id="tbl-res-teso"></table></div>
+    </div>
   </section>
 
   <!-- ══ AJUSTES ══ -->
@@ -1789,6 +1794,8 @@ async function renderResumen(){
     <div class="metric" title="Resultado antes de amortizaciones, intereses e impuesto sobre beneficios"><div class="m-label">EBITDA</div><div class="m-value ${sum(ebitda)>=0?'pos':'neg'}">${fmt(sum(ebitda))} €</div><div class="m-delta neu">${sum(ventas)?(sum(ebitda)/sum(ventas)*100).toFixed(1)+'% s/ventas':''}${H?' · real '+yb+': '+fmt(hIng-hGas+hEb)+' €':''}</div></div>
     <div class="metric"><div class="m-label">Ratio compras</div><div class="m-value">${sum(ventas)?(sum(compras)/sum(ventas)*100).toFixed(1)+'%':'—'}</div><div class="m-delta neu">${fmt(sum(compras))} €</div></div>
     <div class="metric"><div class="m-label">Ratio personal</div><div class="m-value">${sum(ventas)?(sum(personal)/sum(ventas)*100).toFixed(1)+'%':'—'}</div><div class="m-delta neu">${fmt(sum(personal))} €</div></div>`;
+  // Previsión de tesorería (espejo de la pestaña Presupuesto del PyG Socios): solo TODOS · Mensualizado
+  document.getElementById('card-res-teso').style.display=(todos&&resVista==='mes')?'':'none';
   if(todos&&resVista==='negocio'){ renderResumenNegocio(PC,H,yb); return; }
   // Columnas: Concepto · Total ejercicio · (presupuesto del año base según hoja PyG · Dif) · meses
   const fila=(label,a,cls,extra='',hv=null)=>`<tr class="${cls}">${label}<td class="acc">${fmt(sum(a))}</td>${H?`<td class="sub">${hv==null?'':fmt(hv)}</td><td>${hv==null?'':`<span class="${sum(a)-hv>=0?'dv-pos':'dv-neg'}">${sum(a)-hv>0?'+':''}${fmt(sum(a)-hv)}</span>`}</td>`:''}${a.slice(1).map(v=>`<td>${v?fmt(v):''}</td>`).join('')}</tr>`;
@@ -1812,6 +1819,58 @@ async function renderResumen(){
   h+=pctRow('<b>RATIO COMPRAS</b> <span class="sub">compras / ventas</span>',compras,'r-total');
   h+=pctRow('<b>RATIO PERSONAL</b> <span class="sub">personal / ventas</span>',personal,'r-total');
   document.getElementById('tbl-resumen').innerHTML=h+'</tbody>';
+  await renderResTesoreria(P,tIng,tGas);
+}
+// ───────── Previsión de tesorería (espejo exacto de la tarjeta de la pestaña Presupuesto en PyG Socios) ─────────
+// Saldo disponible a 1 de enero + ingresos − gastos (sin amortizaciones 68 ni intereses 66) − cuotas de bancos = saldo final,
+// que pasa al mes siguiente. Cuotas: hoja POOL BANCARIO de datos.xlsx (tabla CUOTAS del ejercicio, solo préstamos
+// bancarios; fuera los de socios), repartidas por igual en 12 meses. El saldo inicial se edita en pantalla y se recuerda
+// en este navegador con la MISMA clave que usa el PyG (pyg_teso_saldo_<año>), así las dos pantallas van a la par.
+const TESO_SALDO_INICIAL = 478000;
+const tesoSaldo = ej => { const v=parseFloat(localStorage.getItem('pyg_teso_saldo_'+ej)); return isNaN(v)?TESO_SALDO_INICIAL:v; };
+function setTesoSaldo(ej,v){ const n=parseFloat(String(v).replace(/\./g,'').replace(',','.')); if(isNaN(n)) return; localStorage.setItem('pyg_teso_saldo_'+ej,String(n)); renderResumen(); }
+const POOLCUOTAS = {};   // ejercicio → cuotas anuales de bancos (null si la hoja no las trae)
+async function cuotasBancosPool(ej){
+  if(ej in POOLCUOTAS) return POOLCUOTAS[ej];
+  let total=null;
+  try{
+    const ws=(await leerDatosXlsx()).Sheets['POOL BANCARIO'];
+    const rows=ws?XLSX.utils.sheet_to_json(ws,{header:1,defval:null}):[];
+    const up=v=>v==null?'':String(v).toUpperCase().trim();
+    const hi=rows.findIndex(r=>r&&up(r[0])==='TIPO'&&r.some(c=>up(c).startsWith('CUOTAS')));
+    const idx=hi<0?-1:rows[hi].findIndex(c=>up(c).startsWith('CUOTAS')&&up(c).includes(String(ej)));
+    if(idx>=0){
+      const data=[]; for(let r=hi+1;r<rows.length;r++){ const row=rows[r]; if(!row||row.every(v=>v==null||v==='')) break; const t=up(row[0]); if(!t.startsWith('PRÉSTAMO')&&!t.startsWith('PRESTAMO')) break; data.push({ent:up(row[2]),part:t.includes('PARTICIPATIV'),v:parseFloat(row[idx])||0}); }
+      const socios=new Set(data.filter(d=>d.part).map(d=>d.ent));
+      total=data.filter(d=>!socios.has(d.ent)).reduce((s,d)=>s+d.v,0);
+    }
+  }catch(e){ console.warn('pool bancario',e); }
+  POOLCUOTAS[ej]=total; return total;
+}
+async function renderResTesoreria(P,tIng,tGas){
+  const tbl=document.getElementById('tbl-res-teso'); if(!tbl) return;
+  const sum=a=>a.reduce((x,y)=>x+y,0), ej=V.ejercicio;
+  const anual=await cuotasBancosPool(ej);
+  const sinCaja=Array(13).fill(0); Object.keys(P).forEach(cta=>{ if(/^(68|66)/.test(cta)) for(let m=1;m<=12;m++) sinCaja[m]+=P[cta][m]; });
+  const gastos=tGas.map((v,i)=>v-sinCaja[i]);
+  const cuotas=Array(13).fill(0); for(let m=1;m<=12;m++) cuotas[m]=(anual||0)/12;
+  const ini=Array(13).fill(0), fin=Array(13).fill(0); const saldo0=tesoSaldo(ej); ini[1]=saldo0;
+  for(let m=1;m<=12;m++){ fin[m]=ini[m]+tIng[m]-gastos[m]-cuotas[m]; if(m<12) ini[m+1]=fin[m]; }
+  document.getElementById('res-teso-title').textContent=`Previsión de tesorería ${ej}`;
+  document.getElementById('res-teso-sub').innerHTML=
+    `Saldo disponible a 1 de enero: <input type="number" step="1000" value="${Math.round(saldo0)}" style="width:110px;font:inherit;font-weight:600;text-align:right;border:1px solid var(--border-med);border-radius:6px;padding:2px 6px;background:var(--panel);color:var(--text)" onchange="setTesoSaldo(${ej},this.value)" title="Cámbialo para simular; se recuerda en este navegador y lo comparte con el PyG"> € `
+    +`${saldo0!==TESO_SALDO_INICIAL?`<a href="#" onclick="setTesoSaldo(${ej},${TESO_SALDO_INICIAL});return false" style="font-size:11px;color:var(--muted)">(volver a ${fmt(TESO_SALDO_INICIAL)})</a> `:''}`
+    +`Cada mes: saldo + ingresos − gastos − cuotas de bancos = saldo final, que pasa al mes siguiente. Los gastos van sin amortizaciones ni intereses (${fmt(sum(sinCaja))} € en el año). `
+    +(anual==null?'<span style="color:var(--red)">Sin hoja POOL BANCARIO con cuotas de este ejercicio en datos.xlsx: cuotas a 0.</span>':`Cuotas de bancos del Pool Bonita ${ej}: ${fmt(anual)} €/año, repartidas por igual cada mes. Misma tarjeta que en la pestaña Presupuesto del PyG Socios.`);
+  const celda=(v,neg)=>`<td${neg&&v<0?' style="color:var(--red);font-weight:600"':''}>${fmt(v)}</td>`;
+  const fila=(label,a,tot,cls='',neg=false)=>`<tr class="${cls}"><td>${label}</td><td class="acc"${neg&&tot<0?' style="color:var(--red)"':''}>${fmt(tot)}</td>${a.slice(1).map(v=>celda(v,neg)).join('')}</tr>`;
+  let h=`<thead><tr><th>Concepto</th><th>Año</th>${MS.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>`;
+  h+=fila('<b>Saldo disponible</b> <span class="sub">inicio de mes</span>',ini,ini[1],'r-grp',true);
+  h+=fila('+ Ingresos',tIng,sum(tIng));
+  h+=fila('− Gastos <span class="sub">sin amortizaciones ni intereses</span>',gastos,sum(gastos));
+  h+=fila('− Cuotas bancarias',cuotas,sum(cuotas));
+  h+=fila('<b>Saldo final</b>',fin,fin[12],'r-total',true);
+  tbl.innerHTML=h+'</tbody>';
 }
 // Resumen PyG global «por negocio»: centros en columnas (con su mercado interno) + columna de eliminación del interno; Total = Σ centros + eliminación.
 function renderResumenNegocio(PC,H,yb){

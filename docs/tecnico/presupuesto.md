@@ -269,3 +269,14 @@ etiqueta «solo online». Tienda: tramo online y parámetro cargados; recálculo
 resultado + gastos fuera − ingresos fuera, en métricas y como fila destacada tras RESULTADO (con % s/ventas y real del
 año base), en la vista mensual y en «Por negocio». Las filas de ratio compras y personal pasan a filas destacadas
 (RATIO COMPRAS / RATIO PERSONAL), totales y por mes o por centro.
+
+## v5.6 — Previsión de tesorería en el Resumen PyG (30-12-2026)
+Tarjeta `card-res-teso` bajo la cuenta de resultados, solo en TODOS · Mensualizado, espejo exacto de la que tiene la
+pestaña Presupuesto de PyG Socios: saldo disponible al inicio de mes, + ingresos, − gastos sin amortizaciones (68) ni
+intereses (66), − cuotas bancarias, saldo final (encadenado al mes siguiente). `renderResTesoreria(P,tIng,tGas)` se
+llama al final de `renderResumen()`. Cuotas: `cuotasBancosPool(ejercicio)` lee la hoja POOL BANCARIO de `datos.xlsx`
+(`leerDatosXlsx()`), tabla CUOTAS, columna «CUOTAS <ejercicio>», solo préstamos bancarios (fuera el participativo y los
+de la misma entidad), repartidas a partes iguales en 12 meses; se cachea en `POOLCUOTAS`. El saldo de 1 de enero se
+edita en la tarjeta y se guarda en `localStorage` con la misma clave que el PyG (`pyg_teso_saldo_<año>`), así ambas
+pantallas enseñan lo mismo en el mismo navegador; valor por defecto `TESO_SALDO_INICIAL`.
+

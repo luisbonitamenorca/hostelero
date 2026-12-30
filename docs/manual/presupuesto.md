@@ -131,3 +131,10 @@ conserven la venta (la online) al recalcular, y en el diario aparecen como «sol
 **EBITDA y ratios.** El Resumen PyG cierra con RESULTADO, EBITDA (resultado antes de amortizaciones, intereses e
 impuesto sobre beneficios), y los ratios de compras y de personal sobre ventas, por mes en la vista mensual y por
 centro en «Por negocio». Los mismos datos aparecen arriba en las tarjetas.
+
+## Previsión de tesorería (Resumen PyG)
+Debajo de la cuenta de resultados, en TODOS · Mensualizado, sale la misma previsión de tesorería que en la pestaña
+Presupuesto del PyG Socios: saldo disponible al empezar el mes, + ingresos, − gastos (sin amortizaciones ni intereses),
+− cuotas de bancos (las del Pool Bonita del año, a partes iguales cada mes) y saldo final, que pasa al mes siguiente.
+El saldo de 1 de enero se puede cambiar para simular; el navegador lo recuerda y lo comparte con el PyG.
+
