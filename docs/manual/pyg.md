@@ -71,7 +71,8 @@ resultado del año aparece dentro del patrimonio neto.
     Contabilidad; lo que ya ha pasado de fecha sin pagarse sale como **VENCIDO**.
 - **🏦 Pool Bonita**: capital pendiente y cuotas de cada préstamo, año a año (en las dos pantallas sale
   del Excel `datos.xlsx`; para actualizarlo, sube una hoja POOL BANCARIO nueva con «Actualizar datos»).
-  Datos a cierre de 2026 según los cuadros de amortización de los bancos. El **préstamo participativo** sale en una tarjeta aparte, debajo, y no cuenta en el
+  Datos a cierre de 2026 según los cuadros de amortización de los bancos. Los préstamos de socios
+  (el participativo y el ordinario del mismo prestamista) salen en una tarjeta aparte, sin cuotas. El **préstamo participativo** sale en una tarjeta aparte, debajo, y no cuenta en el
   capital pendiente ni en las cuotas del pool bancario.
 - **🏦 Pool Binifadet**: préstamos y pólizas bancarios de Bodegas Binifadet, en dos tablas como en Bonita:
   capital pendiente a fin de cada año y cuotas de cada año. Los préstamos con socios y el de Bonita Menorca

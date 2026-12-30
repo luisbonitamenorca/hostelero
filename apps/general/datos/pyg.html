@@ -478,8 +478,8 @@ select,input[type=password],input[type=text]{font-family:inherit}
         <div class="tbl-wrap"><table class="pyg" id="tbl-pool-cuotas"></table></div>
       </div>
       <div class="card" id="card-pool-part" style="display:none">
-        <div class="card-title">Préstamo participativo</div>
-        <div class="card-sub">Aparte del pool bancario: no entra en el capital pendiente ni en las cuotas de arriba</div>
+        <div class="card-title">Préstamos de socios</div>
+        <div class="card-sub">Préstamo participativo y préstamo del mismo prestamista. Aparte del pool bancario: no entran en el capital pendiente ni en las cuotas de arriba</div>
         <div class="tbl-wrap"><table class="pyg" id="tbl-pool-part-capital"></table></div>
         <div class="card-sub" style="margin-top:12px">Cuotas anuales</div>
         <div class="tbl-wrap"><table class="pyg" id="tbl-pool-part-cuotas"></table></div>
@@ -1149,6 +1149,9 @@ function parsePool(ws) {
       // El préstamo participativo (TIPO = PRÉSTAMO PARTICIPATIVO) se enseña aparte
       data.push({raw: row, participativo: tipo.includes('PARTICIPATIV')});
     }
+    // Los demás préstamos del mismo prestamista que el participativo (misma ENTIDAD) van también a la tarjeta aparte
+    const entAparte = new Set(data.filter(r => r.participativo).map(r => String(r.raw[2] || '').toUpperCase().trim()));
+    data.forEach(r => { if (!r._subtotal && entAparte.has(String(r.raw[2] || '').toUpperCase().trim())) r.participativo = true; });
     return { headers, data };
   };
 
@@ -3136,7 +3139,7 @@ function buildPool() {
     <div class="metric">
       <div class="m-label">Préstamos vivos</div>
       <div class="m-value">${numPrestamos}</div>
-      <div class="m-delta neu">${[...new Set(capData.map(r => r.raw[2]))].length} entidades${partCap.length ? ` · aparte: ${partCap.length} participativo (${fmtK(sumCol(partCap, 6))})` : ''}</div>
+      <div class="m-delta neu">${[...new Set(capData.map(r => r.raw[2]))].length} entidades${partCap.length ? ` · aparte: ${partCap.length} de socios (${fmtK(sumCol(partCap, 6))})` : ''}</div>
     </div>
     <div class="metric">
       <div class="m-label">Cuotas ${proxAnio || ''}</div>
@@ -3198,7 +3201,7 @@ function buildPool() {
 
   renderPoolTabla({ headers: capHeaders, data: capData }, 'tbl-pool-capital');
   renderPoolTabla(pool.tablaCuotas ? { headers: cuoHeaders, data: cuoData } : null, 'tbl-pool-cuotas');
-  // Préstamo participativo: tarjeta propia, fuera del pool bancario
+  // Préstamos de socios (participativo y asociados): tarjeta propia, fuera del pool bancario
   const cardPart = document.getElementById('card-pool-part');
   cardPart.style.display = partCap.length ? '' : 'none';
   if (partCap.length) {
