@@ -74,8 +74,8 @@ resultado del año aparece dentro del patrimonio neto.
   aquí al recargar (botón «↻ Actualizar»). Selector de centro (TODOS = sin mercado interno; un centro =
   con sus compras y ventas internas) y, en TODOS, vista Mensualizado o Por negocio. Clic en un grupo para
   ver sus cuentas y, en TODOS, en una cuenta para ver el detalle por centro. Lo que esté a medio editar
-  en Presupuesto sin pulsar Guardar no aparece. En PyG Socios, debajo (en TODOS · Mensualizado), sale la
-  **previsión de tesorería**: saldo disponible al empezar el mes, + ingresos, − gastos (sin amortizaciones
+  en Presupuesto sin pulsar Guardar no aparece. En PyG Socios existe, de momento oculta (30-12-2026), una
+  **previsión de tesorería** debajo del presupuesto (en TODOS · Mensualizado): saldo disponible al empezar el mes, + ingresos, − gastos (sin amortizaciones
   ni intereses), − cuotas de bancos (las del Pool Bonita del año, a partes iguales cada mes) y saldo final,
   que pasa al mes siguiente. El saldo de 1 de enero se puede cambiar en la propia tarjeta para simular escenarios; cada navegador recuerda el suyo y hay un enlace para volver al valor por defecto.
 - **🏦 Pool Bonita**: capital pendiente y cuotas de cada préstamo, año a año (en las dos pantallas sale

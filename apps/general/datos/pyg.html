@@ -1827,7 +1827,7 @@ async function buildPresu() {
     <div class="metric"><div class="m-label">Ratio compras</div><div class="m-value">${pct(sum(compras), sum(ventas))}</div><div class="m-delta neu">${fmt(sum(compras))} €</div></div>
     <div class="metric"><div class="m-label">Ratio personal</div><div class="m-value">${pct(sum(personal), sum(ventas))}</div><div class="m-delta neu">${fmt(sum(personal))} €</div></div>`;
   // Previsión de tesorería: solo tiene sentido para toda la sociedad, mes a mes
-  const cardTeso = document.getElementById('card-presu-teso'); if (cardTeso) cardTeso.style.display = (todos && presuVista === 'mes') ? '' : 'none';
+  const cardTeso = document.getElementById('card-presu-teso'); if (cardTeso) cardTeso.style.display = (PRESU_TESO_VISIBLE && todos && presuVista === 'mes') ? '' : 'none';
   if (todos && presuVista === 'negocio') { tbl.innerHTML = presuTablaNegocio(P, info, fueraEbitda); return; }
   // Tabla mensualizada: Concepto · Total · meses
   const L = 'text-align:left';
@@ -1853,12 +1853,13 @@ async function buildPresu() {
   h += pctRow('<b>RATIO COMPRAS</b> <span style="color:var(--muted)">compras / ventas</span>', compras, 'r-total');
   h += pctRow('<b>RATIO PERSONAL</b> <span style="color:var(--muted)">personal / ventas</span>', personal, 'r-total');
   tbl.innerHTML = h + '</tbody>';
-  presuTesoreria(P, T, tIng, tGas);
+  if (PRESU_TESO_VISIBLE) presuTesoreria(P, T, tIng, tGas);
 }
 // ---- Previsión de tesorería bajo el presupuesto (TODOS · Mensualizado) ----
 // Saldo disponible a 1 de enero + ingresos − gastos (sin amortizaciones ni intereses) − cuotas de bancos = saldo final,
 // que pasa a ser el saldo disponible del mes siguiente. Las cuotas salen del Pool Bonita (hoja POOL BANCARIO,
 // tabla CUOTAS del ejercicio, solo préstamos bancarios), repartidas por igual en los 12 meses.
+const PRESU_TESO_VISIBLE = false;          // v98.3 (30-12-2026): previsión de tesorería guardada pero oculta a petición de Luis; poner true para recuperarla
 const PRESU_TESO_SALDO_INICIAL = 478000;   // saldo disponible a 1 de enero por defecto (dato de Luis, 30-12-2026)
 // Editable desde la pantalla; se recuerda en este navegador (localStorage) por ejercicio
 function presuTesoSaldo(ejercicio) {
