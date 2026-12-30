@@ -490,10 +490,15 @@ select,input[type=password],input[type=text]{font-family:inherit}
     <!-- POOL BINIFADET -->
     <div id="tab-poolbini" class="section">
       <div class="metrics" id="poolbini-metrics" style="grid-template-columns:repeat(4,minmax(0,1fr))"></div>
-      <div class="card" style="margin-top:4px">
-        <div class="card-title">Pool bancario Bodegas Binifadet</div>
-        <div class="card-sub" id="poolbini-sub">Préstamos y pólizas; cuotas anuales (capital + intereses). Pólizas por su límite contratado.</div>
-        <div class="tbl-wrap"><table class="pyg" id="tbl-poolbini"></table></div>
+      <div class="card" id="card-poolbini-capital" style="margin-top:4px">
+        <div class="card-title">Capital pendiente por operación</div>
+        <div class="card-sub">Capital vivo a 31/12 de cada año. Pólizas por su límite contratado.</div>
+        <div class="tbl-wrap"><table class="pyg" id="tbl-poolbini-capital"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Cuotas anuales por operación</div>
+        <div class="card-sub" id="poolbini-sub">Servicio de la deuda proyectado (capital + intereses)</div>
+        <div class="tbl-wrap"><table class="pyg" id="tbl-poolbini-cuotas"></table></div>
       </div>
       <div class="card" id="card-poolbini-part" style="display:none">
         <div class="card-title">Préstamos de socios y del grupo</div>
@@ -1169,49 +1174,66 @@ function parsePool(ws) {
 function parsePoolBinifadet(ws) {
   const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
   const up = v => v == null ? '' : String(v).toUpperCase().trim();
-  let hi = -1;
-  for (let i = 0; i < Math.min(rows.length, 10); i++) {
-    const r = rows[i] || [];
-    if (up(r[0]) === 'TIPO' && r.some(c => up(c).includes('CAPITAL PENDIENTE'))) { hi = i; break; }
-  }
-  if (hi < 0) return null;
-  const headers = rows[hi].map(v => up(v));
-  const idx = {
-    tipo: 0,
-    entidad: headers.findIndex(h => h === 'ENTIDAD'),
-    ref: headers.findIndex(h => h.includes('OBSERV') || h.includes('REFER') || h.includes('PRESTAMO')),
-    constitucion: headers.findIndex(h => h.includes('CONSTITU')),
-    vencimiento: headers.findIndex(h => h.includes('VENC')),
-    importe: headers.findIndex(h => h === 'IMPORTE'),
-    capital: headers.findIndex(h => h.includes('CAPITAL PENDIENTE')),
+  // Cabeceras: TIPO en col A y una columna CAPITAL PENDIENTE. Desde el 30-12-2026 hay DOS tablas,
+  // como en Pool Bonita: capital vivo por año (CAPITAL <año>) y cuotas por año (CUOTAS <año>).
+  // El formato antiguo (una sola tabla con los años a secas = cuotas) se sigue leyendo.
+  const headerRows = [];
+  rows.forEach((r, i) => { if (r && up(r[0]) === 'TIPO' && r.some(c => up(c).includes('CAPITAL PENDIENTE'))) headerRows.push(i); });
+  if (!headerRows.length) return null;
+  const parseTabla = (hi) => {
+    const headers = rows[hi].map(up);
+    const idx = {
+      entidad: headers.findIndex(h => h === 'ENTIDAD'),
+      ref: headers.findIndex(h => h.includes('OBSERV') || h.includes('REFER') || h.includes('PRESTAMO')),
+      constitucion: headers.findIndex(h => h.includes('CONSTITU')),
+      vencimiento: headers.findIndex(h => h.includes('VENC')),
+      importe: headers.findIndex(h => h === 'IMPORTE'),
+      capital: headers.findIndex(h => h.includes('CAPITAL PENDIENTE')),
+    };
+    const anios = [];
+    headers.forEach((h, i) => { const m = h.match(/(19|20)\d\d/); if (m && i !== idx.capital) anios.push({ anio: m[0], idx: i }); });
+    const esCapital = anios.some(a => headers[a.idx].includes('CAPITAL'));
+    const fechaCapital = (headers[idx.capital] || '').replace('CAPITAL PENDIENTE', '').trim();
+    const data = [];
+    let fin = hi + 1;
+    for (let r = hi + 1; r < rows.length; r++) {
+      const row = rows[r];
+      fin = r;
+      if (!row || row.every(v => v == null || v === '')) { if (data.length) break; else continue; }
+      const tipo = up(row[0]);
+      if (tipo === 'CUOTAS' || tipo === 'TOTAL' || tipo.startsWith('CAPITAL') || tipo.startsWith('NOTA')) break;
+      if (idx.entidad >= 0 && row[idx.entidad] == null) continue;
+      data.push({
+        tipo: row[0] != null ? String(row[0]).trim() : '',
+        // Préstamos de socios / del grupo (TIPO = PRÉSTAMO SOCIOS, PRÉSTAMO GRUPO…): se enseñan aparte
+        aparte: !['PRÉSTAMO','PRESTAMO','PÓLIZA','POLIZA'].includes(tipo),
+        entidad: row[idx.entidad] != null ? String(row[idx.entidad]).trim() : '',
+        ref: idx.ref >= 0 && row[idx.ref] != null ? String(row[idx.ref]).trim() : '',
+        constitucion: idx.constitucion >= 0 ? row[idx.constitucion] : null,
+        vencimiento: idx.vencimiento >= 0 ? row[idx.vencimiento] : null,
+        importe: parseFloat(row[idx.importe]) || 0,
+        capital: parseFloat(row[idx.capital]) || 0,
+        valores: anios.map(a => parseFloat(row[a.idx]) || 0),
+      });
+    }
+    return { data, anios: anios.map(a => a.anio), fechaCapital, esCapital, fin };
   };
-  const anios = [];
-  headers.forEach((h, i) => { const m = h.match(/(19|20)\d\d/); if (m && !h.includes('CAPITAL') && (h.length <= 4 || h.includes('CUOTA'))) anios.push({ anio: m[0], idx: i }); });
-  const fechaCapital = (headers[idx.capital] || '').replace('CAPITAL PENDIENTE', '').trim();
-  const data = [], notas = [];
+  const tablas = headerRows.map(parseTabla);
+  const tCuotas = tablas.find(t => !t.esCapital) || tablas[tablas.length - 1];
+  const tCapital = tablas.find(t => t.esCapital) || null;
+  // Notas: "Notas:" y las líneas siguientes, después de la última tabla
+  const notas = [];
   let enNotas = false;
-  for (let r = hi + 1; r < rows.length; r++) {
+  for (let r = tablas[tablas.length - 1].fin; r < rows.length; r++) {
     const row = rows[r];
-    if (!row || row.every(v => v == null || v === '')) continue;
-    const tipo = up(row[0]);
-    if (enNotas) { if (row[0] != null) notas.push(String(row[0]).trim()); continue; }
-    if (tipo.startsWith('NOTA')) { enNotas = true; continue; }
-    if (tipo === 'CUOTAS' || tipo === 'TOTAL' || tipo.startsWith('CAPITAL')) continue; // total: se recalcula
-    if (idx.entidad >= 0 && row[idx.entidad] == null) continue;
-    data.push({
-      tipo: row[0] != null ? String(row[0]).trim() : '',
-      // Préstamos de socios / del grupo (TIPO = PRÉSTAMO SOCIOS, PRÉSTAMO GRUPO…): se enseñan aparte
-      aparte: !['PRÉSTAMO','PRESTAMO','PÓLIZA','POLIZA'].includes(tipo),
-      entidad: row[idx.entidad] != null ? String(row[idx.entidad]).trim() : '',
-      ref: idx.ref >= 0 && row[idx.ref] != null ? String(row[idx.ref]).trim() : '',
-      constitucion: idx.constitucion >= 0 ? row[idx.constitucion] : null,
-      vencimiento: idx.vencimiento >= 0 ? row[idx.vencimiento] : null,
-      importe: parseFloat(row[idx.importe]) || 0,
-      capital: parseFloat(row[idx.capital]) || 0,
-      cuotas: anios.map(a => parseFloat(row[a.idx]) || 0),
-    });
+    if (!row || row[0] == null) continue;
+    if (enNotas) { notas.push(String(row[0]).trim()); continue; }
+    if (up(row[0]).startsWith('NOTA')) enNotas = true;
   }
-  return { data, anios: anios.map(a => a.anio), fechaCapital, notas };
+  tCuotas.data.forEach(r => { r.cuotas = r.valores; });
+  if (tCapital) tCapital.data.forEach(r => { r.capitales = r.valores; });
+  return { data: tCuotas.data, anios: tCuotas.anios, fechaCapital: tCuotas.fechaCapital,
+           cap: tCapital ? { data: tCapital.data, anios: tCapital.anios } : null, notas };
 }
 
 function parseTesoreria(ws) {
@@ -3202,23 +3224,29 @@ function fmtFechaExcel(v) {
 function buildPoolBini() {
   const pool = D && D.poolBini;
   const metrics = document.getElementById('poolbini-metrics');
+  const setT = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
   if (!pool || !pool.data.length) {
     metrics.innerHTML = '<div style="color:var(--muted);padding:1rem">No hay datos del pool bancario de Binifadet (hoja POOL BINIFADET).</div>';
-    document.getElementById('tbl-poolbini').innerHTML = '';
+    setT('tbl-poolbini-capital', ''); setT('tbl-poolbini-cuotas', ''); setT('tbl-poolbini-part', '');
+    show('card-poolbini-part', false);
     document.getElementById('poolbini-note').innerHTML = '';
     return;
   }
+  // Tabla de cuotas (siempre) y tabla de capital por año (si la hoja la trae)
   const rows = pool.data.filter(r => !r.aparte);
-  const aparte = pool.data.filter(r => r.aparte);
-  const sum = f => rows.reduce((s, r) => s + (f(r) || 0), 0);
-  const esPoliza = r => r.tipo.toUpperCase().includes('PÓLIZA') || r.tipo.toUpperCase().includes('POLIZA');
-  const totalImporte = sum(r => r.importe);
-  const totalCapital = sum(r => r.capital);
-  const nPrestamos = rows.filter(r => !esPoliza(r)).length;
-  const nPolizas = rows.filter(esPoliza).length;
-  const nEntidades = [...new Set(rows.map(r => r.entidad.replace(/\s*\d+$/, '').trim()))].length;
+  const capAll = pool.cap ? pool.cap.data : pool.data;
+  const capRows = capAll.filter(r => !r.aparte);
+  const capAparte = capAll.filter(r => r.aparte);
+  const sum = (lista, f) => lista.reduce((s, r) => s + (f(r) || 0), 0);
+  const esPoliza = r => /P[ÓO]LIZA/.test(r.tipo.toUpperCase());
+  const totalImporte = sum(capRows, r => r.importe);
+  const totalCapital = sum(capRows, r => r.capital);
+  const nPrestamos = capRows.filter(r => !esPoliza(r)).length;
+  const nPolizas = capRows.filter(esPoliza).length;
+  const nEntidades = [...new Set(capRows.map(r => r.entidad.replace(/\s*\d+$/, '').trim()))].length;
   const anioActual = String(new Date().getFullYear());
-  const cuotasAnio = i => sum(r => r.cuotas[i]);
+  const cuotasAnio = i => sum(rows, r => r.cuotas[i]);
   const i0 = pool.anios.indexOf(anioActual) >= 0 ? pool.anios.indexOf(anioActual) : 0;
   const a0 = pool.anios[i0], a1 = pool.anios[i0 + 1];
   metrics.innerHTML = `
@@ -3229,8 +3257,8 @@ function buildPoolBini() {
     </div>
     <div class="metric">
       <div class="m-label">Operaciones vivas</div>
-      <div class="m-value">${rows.length}</div>
-      <div class="m-delta neu">${nPrestamos} préstamos · ${nPolizas} pólizas · ${nEntidades} entidades${aparte.length ? ` · aparte: ${aparte.length} de socios/grupo (${fmtK(aparte.reduce((s, r) => s + r.capital, 0))})` : ''}</div>
+      <div class="m-value">${capRows.length}</div>
+      <div class="m-delta neu">${nPrestamos} préstamos · ${nPolizas} pólizas · ${nEntidades} entidades${capAparte.length ? ` · aparte: ${capAparte.length} de socios/grupo (${fmtK(sum(capAparte, r => r.capital))})` : ''}</div>
     </div>
     <div class="metric">
       <div class="m-label">Cuotas ${a0 || ''}</div>
@@ -3243,52 +3271,38 @@ function buildPoolBini() {
       <div class="m-delta neu">Servicio próximo año</div>
     </div>
   `;
+  // Tabla genérica: columnas fijas + una por año (capital vivo o cuota, según `campo`)
   const L = 'text-align:left';
-  let html = '<thead><tr>'
-    + `<th style="${L}">TIPO</th><th style="${L}">ENTIDAD</th><th style="${L}">REFERENCIA</th>`
-    + `<th style="${L}">CONSTITUCIÓN</th><th style="${L}">VENCIMIENTO</th><th>IMPORTE</th>`
-    + `<th>CAPITAL PTE.</th>`
-    + pool.anios.map(a => `<th>${a}</th>`).join('')
-    + '</tr></thead><tbody>';
-  rows.forEach(r => {
-    html += '<tr>'
-      + `<td style="${L}">${r.tipo}</td><td style="${L}">${r.entidad}</td><td style="${L}">${r.ref}</td>`
-      + `<td style="${L}">${fmtFechaExcel(r.constitucion)}</td><td style="${L}">${fmtFechaExcel(r.vencimiento)}</td>`
-      + `<td>${r.importe ? fmt(r.importe) : ''}</td><td>${r.capital ? fmt(r.capital) : ''}</td>`
-      + r.cuotas.map(c => `<td>${c ? fmt(c) : ''}</td>`).join('')
-      + '</tr>';
-  });
-  html += '<tr class="r-total">'
-    + `<td style="${L};font-weight:700">TOTAL</td><td></td><td></td><td></td><td></td>`
-    + `<td style="font-weight:700;background:var(--acc-total)">${fmt(totalImporte)}</td>`
-    + `<td style="font-weight:700;background:var(--acc-total)">${fmt(totalCapital)}</td>`
-    + pool.anios.map((a, i) => `<td style="font-weight:700;background:var(--acc-total)">${fmt(cuotasAnio(i))}</td>`).join('')
-    + '</tr></tbody>';
-  document.getElementById('tbl-poolbini').innerHTML = html;
-  // Préstamos de socios y del grupo: tarjeta propia, fuera del pool bancario
-  const cardAp = document.getElementById('card-poolbini-part');
-  cardAp.style.display = aparte.length ? '' : 'none';
-  if (aparte.length) {
+  const tabla = (lista, anios, campo) => {
+    if (!lista.length) return '';
     let h = '<thead><tr>'
       + `<th style="${L}">TIPO</th><th style="${L}">ENTIDAD</th><th style="${L}">REFERENCIA</th>`
-      + `<th style="${L}">CONSTITUCIÓN</th><th style="${L}">VENCIMIENTO</th><th>IMPORTE</th><th>CAPITAL PTE.</th>`
-      + pool.anios.map(a => `<th>${a}</th>`).join('') + '</tr></thead><tbody>';
-    aparte.forEach(r => {
+      + `<th style="${L}">CONSTITUCIÓN</th><th style="${L}">VENCIMIENTO</th><th>IMPORTE</th>`
+      + `<th>CAPITAL PTE.</th>`
+      + anios.map(a => `<th>${a}</th>`).join('')
+      + '</tr></thead><tbody>';
+    lista.forEach(r => {
       h += '<tr>'
         + `<td style="${L}">${r.tipo}</td><td style="${L}">${r.entidad}</td><td style="${L}">${r.ref}</td>`
         + `<td style="${L}">${fmtFechaExcel(r.constitucion)}</td><td style="${L}">${fmtFechaExcel(r.vencimiento)}</td>`
         + `<td>${r.importe ? fmt(r.importe) : ''}</td><td>${r.capital ? fmt(r.capital) : ''}</td>`
-        + r.cuotas.map(c => `<td>${c ? fmt(c) : ''}</td>`).join('') + '</tr>';
+        + (r[campo] || []).map(c => `<td>${c ? fmt(c) : ''}</td>`).join('')
+        + '</tr>';
     });
-    const sA = f => aparte.reduce((s, r) => s + (f(r) || 0), 0);
     h += '<tr class="r-total">'
       + `<td style="${L};font-weight:700">TOTAL</td><td></td><td></td><td></td><td></td>`
-      + `<td style="font-weight:700;background:var(--acc-total)">${fmt(sA(r => r.importe))}</td>`
-      + `<td style="font-weight:700;background:var(--acc-total)">${fmt(sA(r => r.capital))}</td>`
-      + pool.anios.map((a, i) => `<td style="font-weight:700;background:var(--acc-total)">${fmt(sA(r => r.cuotas[i]))}</td>`).join('')
+      + `<td style="font-weight:700;background:var(--acc-total)">${fmt(sum(lista, r => r.importe))}</td>`
+      + `<td style="font-weight:700;background:var(--acc-total)">${fmt(sum(lista, r => r.capital))}</td>`
+      + anios.map((a, i) => `<td style="font-weight:700;background:var(--acc-total)">${fmt(sum(lista, r => (r[campo] || [])[i]))}</td>`).join('')
       + '</tr></tbody>';
-    document.getElementById('tbl-poolbini-part').innerHTML = h;
-  }
+    return h;
+  };
+  show('card-poolbini-capital', !!pool.cap);
+  setT('tbl-poolbini-capital', pool.cap ? tabla(capRows, pool.cap.anios, 'capitales') : '');
+  setT('tbl-poolbini-cuotas', tabla(rows, pool.anios, 'cuotas'));
+  // Préstamos de socios y del grupo: tarjeta propia (capital por año si lo hay), fuera del pool bancario
+  show('card-poolbini-part', capAparte.length > 0);
+  setT('tbl-poolbini-part', capAparte.length ? tabla(capAparte, pool.cap ? pool.cap.anios : pool.anios, pool.cap ? 'capitales' : 'cuotas') : '');
   document.getElementById('poolbini-note').innerHTML = (pool.notas || []).map(n => `<div>${n}</div>`).join('');
 }
 
