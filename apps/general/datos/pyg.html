@@ -407,6 +407,11 @@ select,input[type=password],input[type=text]{font-family:inherit}
         </div>
         <div class="tbl-wrap"><table class="pyg" id="tbl-presu"></table></div>
       </div>
+      <div class="card" id="card-presu-teso" style="display:none">
+        <div class="card-title" id="presu-teso-title">Previsión de tesorería</div>
+        <div class="card-sub" id="presu-teso-sub"></div>
+        <div class="tbl-wrap"><table class="pyg" id="tbl-presu-teso"></table></div>
+      </div>
     </div>
 
     <!-- EVOLUCIÓN -->
@@ -1821,6 +1826,8 @@ async function buildPresu() {
     <div class="metric" title="Resultado antes de amortizaciones (68), intereses (66/76) e impuesto sobre beneficios (630)"><div class="m-label">EBITDA</div><div class="m-value ${sum(ebitda) >= 0 ? 'pos' : 'neg'}">${fmt(sum(ebitda))} €</div><div class="m-delta neu">${pct(sum(ebitda), sum(ventas))} s/ventas</div></div>
     <div class="metric"><div class="m-label">Ratio compras</div><div class="m-value">${pct(sum(compras), sum(ventas))}</div><div class="m-delta neu">${fmt(sum(compras))} €</div></div>
     <div class="metric"><div class="m-label">Ratio personal</div><div class="m-value">${pct(sum(personal), sum(ventas))}</div><div class="m-delta neu">${fmt(sum(personal))} €</div></div>`;
+  // Previsión de tesorería: solo tiene sentido para toda la sociedad, mes a mes
+  const cardTeso = document.getElementById('card-presu-teso'); if (cardTeso) cardTeso.style.display = (todos && presuVista === 'mes') ? '' : 'none';
   if (todos && presuVista === 'negocio') { tbl.innerHTML = presuTablaNegocio(P, info, fueraEbitda); return; }
   // Tabla mensualizada: Concepto · Total · meses
   const L = 'text-align:left';
@@ -1845,6 +1852,46 @@ async function buildPresu() {
   h += pctRow('% EBITDA s/ventas', ebitda);
   h += pctRow('<b>RATIO COMPRAS</b> <span style="color:var(--muted)">compras / ventas</span>', compras, 'r-total');
   h += pctRow('<b>RATIO PERSONAL</b> <span style="color:var(--muted)">personal / ventas</span>', personal, 'r-total');
+  tbl.innerHTML = h + '</tbody>';
+  presuTesoreria(P, T, tIng, tGas);
+}
+// ---- Previsión de tesorería bajo el presupuesto (TODOS · Mensualizado) ----
+// Saldo disponible a 1 de enero + ingresos − gastos (sin amortizaciones ni intereses) − cuotas de bancos = saldo final,
+// que pasa a ser el saldo disponible del mes siguiente. Las cuotas salen del Pool Bonita (hoja POOL BANCARIO,
+// tabla CUOTAS del ejercicio, solo préstamos bancarios), repartidas por igual en los 12 meses.
+const PRESU_TESO_SALDO_INICIAL = 478000;   // saldo disponible a 1 de enero (dato de Luis, 30-12-2026)
+function presuCuotasBancos(ejercicio) {
+  const pool = D && D.pool; if (!pool || !pool.tablaCuotas) return null;
+  const idx = pool.tablaCuotas.headers.findIndex(h => String(h).toUpperCase().includes('CUOTAS') && String(h).includes(String(ejercicio)));
+  if (idx < 0) return null;
+  return pool.tablaCuotas.data.filter(r => !r._subtotal && !r.participativo).reduce((s, r) => s + (parseFloat(r.raw[idx]) || 0), 0);
+}
+function presuTesoreria(P, T, tIng, tGas) {
+  const tbl = document.getElementById('tbl-presu-teso'); if (!tbl) return;
+  const sum = a => a.reduce((x, y) => x + y, 0);
+  const anual = presuCuotasBancos(P.ejercicio);
+  const sinCaja = Array(13).fill(0);   // 68 amortizaciones y 66 intereses: no son salidas de caja (las cuotas van aparte)
+  Object.keys(T).forEach(cta => { if (/^(68|66)/.test(cta)) for (let m = 1; m <= 12; m++) sinCaja[m] += T[cta][m]; });
+  const gastos = tGas.map((v, i) => v - sinCaja[i]);
+  const cuotas = Array(13).fill(0); for (let m = 1; m <= 12; m++) cuotas[m] = (anual || 0) / 12;
+  const ini = Array(13).fill(0), fin = Array(13).fill(0);
+  ini[1] = PRESU_TESO_SALDO_INICIAL;
+  for (let m = 1; m <= 12; m++) { fin[m] = ini[m] + tIng[m] - gastos[m] - cuotas[m]; if (m < 12) ini[m + 1] = fin[m]; }
+  document.getElementById('presu-teso-title').textContent = `Previsión de tesorería ${P.ejercicio}`;
+  document.getElementById('presu-teso-sub').innerHTML =
+    `Saldo disponible a 1 de enero: <b>${fmt(PRESU_TESO_SALDO_INICIAL)} €</b>. Cada mes: saldo + ingresos − gastos − cuotas de bancos = saldo final, que pasa al mes siguiente. `
+    + `Los gastos van sin amortizaciones ni intereses (${fmt(sum(sinCaja))} € en el año). `
+    + (anual == null ? '<span style="color:var(--red)">Sin pool bancario cargado: cuotas a 0.</span>'
+       : `Cuotas de bancos del Pool Bonita ${P.ejercicio}: ${fmt(anual)} €/año, repartidas por igual cada mes.`);
+  const L = 'text-align:left';
+  const celda = (v, neg) => `<td${neg && v < 0 ? ' style="color:var(--red);font-weight:600"' : ''}>${fmt(v)}</td>`;
+  const fila = (label, a, tot, cls = '', neg = false) => `<tr class="${cls}"><td style="${L}">${label}</td><td style="font-weight:600;background:var(--acc-cell)${neg && tot < 0 ? ';color:var(--red)' : ''}">${fmt(tot)}</td>${a.slice(1).map(v => celda(v, neg)).join('')}</tr>`;
+  let h = `<thead><tr><th>Concepto</th><th>Año</th>${MS.map(m => `<th>${m}</th>`).join('')}</tr></thead><tbody>`;
+  h += fila('<b>Saldo disponible</b> <span style="color:var(--muted)">inicio de mes</span>', ini, ini[1], 'r-total', true);
+  h += fila('+ Ingresos', tIng, sum(tIng), 'r-ing');
+  h += fila('− Gastos <span style="color:var(--muted)">sin amortizaciones ni intereses</span>', gastos, sum(gastos), 'r-gto');
+  h += fila('− Cuotas bancarias', cuotas, sum(cuotas), 'r-gto');
+  h += fila('<b>Saldo final</b>', fin, fin[12], 'r-result', true);
   tbl.innerHTML = h + '</tbody>';
 }
 // Vista «Por negocio»: centros en columnas (con su mercado interno) + eliminación del interno; Total = Σ centros + eliminación
