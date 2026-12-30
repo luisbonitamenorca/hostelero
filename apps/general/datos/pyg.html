@@ -495,6 +495,11 @@ select,input[type=password],input[type=text]{font-family:inherit}
         <div class="card-sub" id="poolbini-sub">Préstamos y pólizas; cuotas anuales (capital + intereses). Pólizas por su límite contratado.</div>
         <div class="tbl-wrap"><table class="pyg" id="tbl-poolbini"></table></div>
       </div>
+      <div class="card" id="card-poolbini-part" style="display:none">
+        <div class="card-title">Préstamos de socios y del grupo</div>
+        <div class="card-sub">Aparte del pool bancario: no entran en el capital pendiente ni en las cuotas de arriba</div>
+        <div class="tbl-wrap"><table class="pyg" id="tbl-poolbini-part"></table></div>
+      </div>
       <div id="poolbini-note" style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5"></div>
     </div>
   </div><!-- /content -->
@@ -1195,6 +1200,8 @@ function parsePoolBinifadet(ws) {
     if (idx.entidad >= 0 && row[idx.entidad] == null) continue;
     data.push({
       tipo: row[0] != null ? String(row[0]).trim() : '',
+      // Préstamos de socios / del grupo (TIPO = PRÉSTAMO SOCIOS, PRÉSTAMO GRUPO…): se enseñan aparte
+      aparte: !['PRÉSTAMO','PRESTAMO','PÓLIZA','POLIZA'].includes(tipo),
       entidad: row[idx.entidad] != null ? String(row[idx.entidad]).trim() : '',
       ref: idx.ref >= 0 && row[idx.ref] != null ? String(row[idx.ref]).trim() : '',
       constitucion: idx.constitucion >= 0 ? row[idx.constitucion] : null,
@@ -3202,7 +3209,8 @@ function buildPoolBini() {
     document.getElementById('poolbini-note').innerHTML = '';
     return;
   }
-  const rows = pool.data;
+  const rows = pool.data.filter(r => !r.aparte);
+  const aparte = pool.data.filter(r => r.aparte);
   const sum = f => rows.reduce((s, r) => s + (f(r) || 0), 0);
   const esPoliza = r => r.tipo.toUpperCase().includes('PÓLIZA') || r.tipo.toUpperCase().includes('POLIZA');
   const totalImporte = sum(r => r.importe);
@@ -3223,7 +3231,7 @@ function buildPoolBini() {
     <div class="metric">
       <div class="m-label">Operaciones vivas</div>
       <div class="m-value">${rows.length}</div>
-      <div class="m-delta neu">${nPrestamos} préstamos · ${nPolizas} pólizas · ${nEntidades} entidades</div>
+      <div class="m-delta neu">${nPrestamos} préstamos · ${nPolizas} pólizas · ${nEntidades} entidades${aparte.length ? ` · aparte: ${aparte.length} de socios/grupo (${fmtK(aparte.reduce((s, r) => s + r.capital, 0))})` : ''}</div>
     </div>
     <div class="metric">
       <div class="m-label">Cuotas ${a0 || ''}</div>
@@ -3258,6 +3266,30 @@ function buildPoolBini() {
     + pool.anios.map((a, i) => `<td style="font-weight:700;background:var(--acc-total)">${fmt(cuotasAnio(i))}</td>`).join('')
     + '</tr></tbody>';
   document.getElementById('tbl-poolbini').innerHTML = html;
+  // Préstamos de socios y del grupo: tarjeta propia, fuera del pool bancario
+  const cardAp = document.getElementById('card-poolbini-part');
+  cardAp.style.display = aparte.length ? '' : 'none';
+  if (aparte.length) {
+    let h = '<thead><tr>'
+      + `<th style="${L}">TIPO</th><th style="${L}">ENTIDAD</th><th style="${L}">REFERENCIA</th>`
+      + `<th style="${L}">CONSTITUCIÓN</th><th style="${L}">VENCIMIENTO</th><th>IMPORTE</th><th>CAPITAL PTE.</th>`
+      + pool.anios.map(a => `<th>${a}</th>`).join('') + '</tr></thead><tbody>';
+    aparte.forEach(r => {
+      h += '<tr>'
+        + `<td style="${L}">${r.tipo}</td><td style="${L}">${r.entidad}</td><td style="${L}">${r.ref}</td>`
+        + `<td style="${L}">${fmtFechaExcel(r.constitucion)}</td><td style="${L}">${fmtFechaExcel(r.vencimiento)}</td>`
+        + `<td>${r.importe ? fmt(r.importe) : ''}</td><td>${r.capital ? fmt(r.capital) : ''}</td>`
+        + r.cuotas.map(c => `<td>${c ? fmt(c) : ''}</td>`).join('') + '</tr>';
+    });
+    const sA = f => aparte.reduce((s, r) => s + (f(r) || 0), 0);
+    h += '<tr class="r-total">'
+      + `<td style="${L};font-weight:700">TOTAL</td><td></td><td></td><td></td><td></td>`
+      + `<td style="font-weight:700;background:var(--acc-total)">${fmt(sA(r => r.importe))}</td>`
+      + `<td style="font-weight:700;background:var(--acc-total)">${fmt(sA(r => r.capital))}</td>`
+      + pool.anios.map((a, i) => `<td style="font-weight:700;background:var(--acc-total)">${fmt(sA(r => r.cuotas[i]))}</td>`).join('')
+      + '</tr></tbody>';
+    document.getElementById('tbl-poolbini-part').innerHTML = h;
+  }
   document.getElementById('poolbini-note').innerHTML = (pool.notas || []).map(n => `<div>${n}</div>`).join('');
 }
 

@@ -72,8 +72,9 @@ resultado del año aparece dentro del patrimonio neto.
 - **🏦 Pool Bonita**: capital pendiente y cuotas de cada préstamo, año a año (en las dos pantallas sale
   del Excel de A3). El **préstamo participativo** sale en una tarjeta aparte, debajo, y no cuenta en el
   capital pendiente ni en las cuotas del pool bancario.
-- **🏦 Pool Binifadet**: préstamos y pólizas de Bodegas Binifadet, incluidos los préstamos con socios y el
-  de Bonita Menorca (sin cuadro de cuotas).
+- **🏦 Pool Binifadet**: préstamos y pólizas bancarios de Bodegas Binifadet. Los préstamos con socios y
+  el de Bonita Menorca salen en una tarjeta aparte, debajo, fuera del capital pendiente y las cuotas del
+  pool bancario.
 
 ### …para simular otra tarifa interna del vino
 
