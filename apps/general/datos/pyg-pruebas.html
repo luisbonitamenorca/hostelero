@@ -3434,11 +3434,10 @@ function buildPool() {
       html += `<tr>`;
       r.raw.forEach((v, i) => {
         if (i === 0) return;
-        if (i === 3 && v instanceof Date) {
-          html += `<td style="text-align:left">${v.toLocaleDateString('es-ES')}</td>`;
+        if (i === 3) {
+          // VENCIMIENTO: SheetJS lo trae como número de serie de Excel
+          html += `<td style="text-align:left">${fmtFechaExcel(v)}</td>`;
         } else if (i <= 2) {
-          html += `<td style="text-align:left">${v != null ? v : ''}</td>`;
-        } else if (i === 3) {
           html += `<td style="text-align:left">${v != null ? v : ''}</td>`;
         } else {
           const num = parseFloat(v);

@@ -70,7 +70,8 @@ resultado del año aparece dentro del patrimonio neto.
   - En PyG Pruebas salen de los extractos de los bancos y de los vencimientos pendientes de
     Contabilidad; lo que ya ha pasado de fecha sin pagarse sale como **VENCIDO**.
 - **🏦 Pool Bonita**: capital pendiente y cuotas de cada préstamo, año a año (en las dos pantallas sale
-  del Excel de A3). El **préstamo participativo** sale en una tarjeta aparte, debajo, y no cuenta en el
+  del Excel `datos.xlsx`; para actualizarlo, sube una hoja POOL BANCARIO nueva con «Actualizar datos»).
+  Datos a cierre de 2026 según los cuadros de amortización de los bancos. El **préstamo participativo** sale en una tarjeta aparte, debajo, y no cuenta en el
   capital pendiente ni en las cuotas del pool bancario.
 - **🏦 Pool Binifadet**: préstamos y pólizas bancarios de Bodegas Binifadet. Los préstamos con socios y
   el de Bonita Menorca salen en una tarjeta aparte, debajo, fuera del capital pendiente y las cuotas del
