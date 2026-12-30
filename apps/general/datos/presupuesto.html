@@ -383,7 +383,8 @@ table.g td.acc{background:var(--acc-cell);font-weight:500}
     <div id="per-pct" style="display:none">
       <div class="card">
         <div class="card-title">Por porcentajes · personal sobre ventas · <span id="per2-centro"></span></div>
-        <div class="card-sub">Igual que en Compras: el <b>% de personal sobre ventas</b> de cada mes del año base (nóminas reales de Ratios, coste empresa con finiquitos y Seguridad Social) y el objetivo de este año, que puedes fijar como <b>%</b> sobre los ingresos previstos o como <b>importe</b>: al cambiar uno se recalcula el otro y se guarda el que tocaste. En los meses sin ventas previstas, y en los centros «por importe fijo», solo hay importe. Doble clic en una celda vuelve al valor por defecto (el % o el coste del año base). La columna «Puestos» es lo que suma el método 1, para comparar el detalle persona a persona con el objetivo.</div>
+        <div class="card-sub">Por defecto, <b>% anual con curva</b>: fijas un solo % de personal sobre las ventas previstas del año y el coste se reparte entre los meses con el peso que tuvo cada mes en las nóminas reales del año base (así un mes de poca venta no se dispara por mantener el ratio). Si escribes el importe de un mes, se respeta y el resto del total se reparte entre los demás. En <b>% mes a mes</b> (modo anterior), igual que en Compras: el <b>% de personal sobre ventas</b> de cada mes del año base (nóminas reales de Ratios, coste empresa con finiquitos y Seguridad Social) y el objetivo de este año, que puedes fijar como <b>%</b> sobre los ingresos previstos o como <b>importe</b>: al cambiar uno se recalcula el otro y se guarda el que tocaste. En los meses sin ventas previstas, y en los centros «por importe fijo», solo hay importe. Doble clic en una celda vuelve al valor por defecto (el % o el coste del año base). La columna «Puestos» es lo que suma el método 1, para comparar el detalle persona a persona con el objetivo.</div>
+        <div class="toolbar" id="per2-cabecera" style="margin:0 0 10px"></div>
         <div class="tbl-wrap" style="max-height:none"><table class="g" id="tbl-per2-mes"></table></div>
       </div>
     </div>
@@ -1421,11 +1422,38 @@ function deptoNormal(depto,c){ const t=(depto||'').toUpperCase(); const hit=['RE
 function per2EsFijo(c){ const v=D.params[`personal2_fijo_${c}`]; return v!=null ? +v===1 : CENTROS_FIJOS.includes(c); }
 function setPer2Fijo(on){ D.params[`personal2_fijo_${centro}`]=on?1:0; markDirty('params'); recalcCentros.add(centro); renderPersonal(); }
 // Método 2 de un centro: por mes, % base, % objetivo e importe (fijo = importe sin %; manual = lo tocó el usuario: 'pct' o 'importe')
+// Modo del método 2 cuando el centro no es fijo: 'anual' (por defecto) = un solo % objetivo sobre las ventas del año,
+// repartido entre los meses con la curva real de nóminas del año base; 'mes' = el % se mantiene mes a mes (modo antiguo).
+function per2ModoAnual(c){ const v=D.params[`personal2_anual_${c}`]; return v==null ? true : +v===1; }
+function setPer2Modo(anual){ D.params[`personal2_anual_${centro}`]=anual?1:0; markDirty('params'); recalcCentros.add(centro); renderPersonal(); }
+function per2PctAnualDe(c,pctReal){ const v=D.params[`personal2_pct_${c}`]; return v==null||isNaN(v) ? pctReal : +v; }
+function setPer2PctAnual(v){ const n=(v===''||v==null)?null:r2(parseNum(v)); if(n==null) delete D.params[`personal2_pct_${centro}`]; else D.params[`personal2_pct_${centro}`]=n; markDirty('params'); recalcCentros.add(centro); renderPersonal(); }
 function per2Centro(c){
   const N=nomDe(c), R=resumenCentro(c), P=(D.per2&&D.per2[c])||{}, suma=a=>a.slice(1).reduce((x,y)=>x+y,0), fijoC=per2EsFijo(c);
   const out={vb:R.vb, vp:R.vp, db:R.db, dp:R.dp, cb:N.coste, personas:N.personas, pctb:Array(13).fill(null), pct:Array(13).fill(null), imp:Array(13).fill(0), fijo:Array(13).fill(false), manual:Array(13).fill(null)};
   const cbT=suma(N.coste), vbT=suma(R.vb), pctAnual=vbT>0?cbT/vbT*100:0;
-  for(let m=1;m<=12;m++){ const p=P[m]||{}; out.pctb[m]= R.vb[m]>1000 ? N.coste[m]/R.vb[m]*100 : null;
+  for(let m=1;m<=12;m++) out.pctb[m]= R.vb[m]>1000 ? N.coste[m]/R.vb[m]*100 : null;
+  if(!fijoC && per2ModoAnual(c)){
+    // % anual × ventas previstas del año = coste total; se reparte con la curva de nóminas del año base
+    // (si el año base no tiene nóminas, con la curva de ventas previstas). Los meses con importe manual se respetan
+    // y el resto del total se reparte entre los demás con la misma curva.
+    // Subida de convenio dentro del ejercicio (p. ej. 1 de abril): la curva del año base se corrige al alza desde ese mes,
+    // y el % objetivo por defecto es el % real del año base con esa subida ya incluida.
+    const fCambio=cambioConvenio(), mCambio=fCambio?+fCambio.slice(5,7):13, sub=subidaConvenio()/100;
+    const costeSub=Array(13).fill(0); for(let m=1;m<=12;m++) costeSub[m]= N.coste[m]*(m>=mCambio?1+sub:1);
+    const cbSubT=suma(costeSub), pctRealSub= vbT>0 ? cbSubT/vbT*100 : 0;
+    const vpT=suma(R.vp), pctObj=per2PctAnualDe(c,pctRealSub), total=r2(vpT*pctObj/100);
+    const peso=Array(13).fill(0); for(let m=1;m<=12;m++) peso[m]= cbSubT>0 ? costeSub[m]/cbSubT : (vpT>0 ? R.vp[m]/vpT : 0);
+    let manualT=0, pesoLibre=0;
+    for(let m=1;m<=12;m++){ const p=P[m]||{}; if(p.importe!=null){ out.imp[m]=p.importe; out.manual[m]='importe'; manualT+=p.importe; } else pesoLibre+=peso[m]; }
+    const resto=Math.max(0,total-manualT);
+    for(let m=1;m<=12;m++){ if(out.manual[m]) continue; out.imp[m]= pesoLibre>0 ? r2(resto*peso[m]/pesoLibre) : 0; }
+    for(let m=1;m<=12;m++) out.pct[m]= R.vp[m]>0 ? out.imp[m]/R.vp[m]*100 : null;
+    out.anual={pctObj, pctReal:pctAnual, pctRealSub, subida:sub*100, mesCambio:fCambio?mCambio:null, total, manualT, esManual: D.params[`personal2_pct_${c}`]!=null};
+    out.tot={vb:vbT, vp:vpT, cb:cbT, imp:suma(out.imp), pctb:pctAnual, pct: vpT>0 ? suma(out.imp)/vpT*100 : null};
+    return out;
+  }
+  for(let m=1;m<=12;m++){ const p=P[m]||{};
     if(R.vp[m]>0 && !fijoC){
       if(p.importe!=null){ out.imp[m]=p.importe; out.pct[m]=p.importe/R.vp[m]*100; out.manual[m]='importe'; }
       else { const pct = p.pct!=null ? p.pct : (out.pctb[m]!=null ? out.pctb[m] : pctAnual); out.pct[m]=pct; out.imp[m]=r2(R.vp[m]*pct/100); out.manual[m]=p.pct!=null?'pct':null; } }
@@ -1460,10 +1488,15 @@ const pctTxt=(p,dec=1)=>p==null?'—':p.toLocaleString('es-ES',{useGrouping:'alw
 const difTxt=(a,b)=>`<span class="${a-b<=0?'dv-pos':'dv-neg'}">${a-b>0?'+':''}${fmt(a-b)}</span>`;
 function renderPer2Mes(){
   const y=V.ejercicio, yb=NOM.ejercicio, K=per2Centro(centro), PL=totalPer(calcPersonal(centro)), sum=a=>a.slice(1).reduce((x,y)=>x+y,0), c=centro;
+  // Cabecera del método 2: modo (anual con curva / mes a mes) y, en anual, el % objetivo del año
+  const fijoC=per2EsFijo(c), anual=!fijoC&&per2ModoAnual(c), cab=document.getElementById('per2-cabecera');
+  if(cab){ cab.style.display=fijoC?'none':'';
+    cab.innerHTML=`<span class="toolbar-label">Reparto:</span><div class="seg"><button class="${anual?'active':''}" onclick="setPer2Modo(true)" title="Un % sobre las ventas del año; el coste se reparte entre los meses con la curva real de nóminas de ${yb}">% anual con curva ${yb}</button><button class="${anual?'':'active'}" onclick="setPer2Modo(false)" title="Cada mes mantiene su % sobre las ventas previstas de ese mes">% mes a mes</button></div>`
+      + (anual&&K.anual ? `<span class="toolbar-label" style="margin-left:14px">% objetivo ${y}:</span><input type="text" inputmode="decimal" class="${K.anual.esManual?'manual':''}" style="width:64px" value="${K.anual.pctObj.toLocaleString('es-ES',{useGrouping:'always',maximumFractionDigits:2})}" title="% de personal sobre las ventas previstas de ${y}. Doble clic: volver al % real de ${yb} con la subida de convenio (${pctTxt(K.anual.pctRealSub,2)})" onchange="setPer2PctAnual(this.value)" ondblclick="setPer2PctAnual('')" onfocus="this.select()"> <span class="sub">= ${fmt(K.anual.total)} € sobre ${fmt(K.tot.vp)} € de ventas · real ${yb}: ${pctTxt(K.anual.pctReal)}${K.anual.mesCambio?` · con subida del ${K.anual.subida.toLocaleString('es-ES',{maximumFractionDigits:1})} % desde ${MESES[K.anual.mesCambio-1].toLowerCase()}: ${pctTxt(K.anual.pctRealSub)}`:''}${K.anual.manualT?` · meses a mano: ${fmt(K.anual.manualT)} €`:''}</span>` : ''); }
   let h=`<thead><tr><th>Mes</th><th>Ventas ${yb}</th><th>Personal ${yb}</th><th>% ${yb}</th><th>Personas ${yb}</th><th>Ventas ${y}</th><th>% objetivo ${y}</th><th>Importe ${y}</th><th>Dif. €</th><th>Puestos (M1)</th><th>Dif. M1</th></tr></thead><tbody>`;
   for(let m=1;m<=12;m++){ if(!K.vb[m]&&!K.cb[m]&&!K.vp[m]&&!K.imp[m]) continue;
-    const inpImp=`<input type="text" inputmode="decimal" class="${K.manual[m]==='importe'?'manual':''}" style="width:84px" value="${K.imp[m]?fmt2(K.imp[m]):''}" title="${K.fijo[m]?`Importe del mes. Doble clic: volver al coste real ${yb}`:`Importe del mes; al cambiarlo se recalcula el %. Doble clic: volver al % de ${yb}`}" onchange="setPer2('${c}',${m},'importe',this.value)" ondblclick="setPer2('${c}',${m},'importe','')" onfocus="this.select()">`;
-    const inpPct=K.fijo[m]?`<span class="sub">fijo</span>`:`<input type="text" inputmode="decimal" class="${K.manual[m]==='pct'?'manual':''}" style="width:64px" value="${K.pct[m]!=null?K.pct[m].toLocaleString('es-ES',{useGrouping:'always',maximumFractionDigits:2}):''}" title="% objetivo sobre ventas ${y}; al cambiarlo se recalcula el importe. Doble clic: volver al % de ${yb}" onchange="setPer2('${c}',${m},'pct',this.value)" ondblclick="setPer2('${c}',${m},'pct','')" onfocus="this.select()">`;
+    const inpImp=`<input type="text" inputmode="decimal" class="${K.manual[m]==='importe'?'manual':''}" style="width:84px" value="${K.imp[m]?fmt2(K.imp[m]):''}" title="${K.fijo[m]?`Importe del mes. Doble clic: volver al coste real ${yb}`:anual?`Importe del mes según la curva. Si lo escribes a mano se respeta y el resto del total se reparte entre los demás meses. Doble clic: volver al reparto`:`Importe del mes; al cambiarlo se recalcula el %. Doble clic: volver al % de ${yb}`}" onchange="setPer2('${c}',${m},'importe',this.value)" ondblclick="setPer2('${c}',${m},'importe','')" onfocus="this.select()">`;
+    const inpPct=K.fijo[m]?`<span class="sub">fijo</span>`:anual?`<span class="sub" title="Resultado del reparto: importe del mes sobre ventas previstas">${pctTxt(K.pct[m])}</span>`:`<input type="text" inputmode="decimal" class="${K.manual[m]==='pct'?'manual':''}" style="width:64px" value="${K.pct[m]!=null?K.pct[m].toLocaleString('es-ES',{useGrouping:'always',maximumFractionDigits:2}):''}" title="% objetivo sobre ventas ${y}; al cambiarlo se recalcula el importe. Doble clic: volver al % de ${yb}" onchange="setPer2('${c}',${m},'pct',this.value)" ondblclick="setPer2('${c}',${m},'pct','')" onfocus="this.select()">`;
     h+=`<tr><td>${MESES[m-1]}</td><td class="sub">${K.vb[m]?fmt(K.vb[m]):''}</td><td class="sub">${K.cb[m]?fmt(K.cb[m]):''}</td><td class="sub">${pctTxt(K.pctb[m])}</td><td class="sub">${K.personas[m]||''}</td><td>${K.vp[m]?fmt(K.vp[m]):''}</td><td class="edit">${inpPct}</td><td class="edit">${inpImp}</td><td>${(K.imp[m]||K.cb[m])?difTxt(K.imp[m],K.cb[m]):''}</td><td class="sub">${PL[m]?fmt(PL[m]):''}</td><td>${PL[m]||K.imp[m]?difTxt(PL[m],K.imp[m]):''}</td></tr>`; }
   h+=`</tbody><tfoot><tr class="r-total"><td>TOTAL</td><td>${fmt(K.tot.vb)}</td><td>${fmt(K.tot.cb)}</td><td>${pctTxt(K.tot.pctb)}</td><td>${Math.max(0,...K.personas.slice(1))||''} máx.</td><td>${fmt(K.tot.vp)}</td><td>${pctTxt(K.tot.pct)}</td><td>${fmt(K.tot.imp)}</td><td>${difTxt(K.tot.imp,K.tot.cb)}</td><td>${fmt(sum(PL))}</td><td>${difTxt(sum(PL),K.tot.imp)}</td></tr></tfoot>`;
   document.getElementById('tbl-per2-mes').innerHTML=h;

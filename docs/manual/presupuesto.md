@@ -138,3 +138,10 @@ Presupuesto del PyG Socios: saldo disponible al empezar el mes, + ingresos, − 
 − cuotas de bancos (las del Pool Bonita del año, a partes iguales cada mes) y saldo final, que pasa al mes siguiente.
 El saldo de 1 de enero se puede cambiar para simular; el navegador lo recuerda y lo comparte con el PyG.
 
+## Personal por porcentajes: % anual con curva
+En los centros que van «por porcentajes», el reparto por defecto es **% anual con curva**: fijas un solo % de personal
+sobre las ventas previstas del año (por defecto, el real del año anterior ya con la subida de convenio de abril) y el
+módulo reparte ese coste entre los meses con el peso que tuvo cada mes en las nóminas del año anterior. Así un mes de
+poca venta no se dispara. Si escribes el importe de un mes, se respeta y el resto se reparte entre los demás. El modo
+«% mes a mes» sigue disponible en el selector.
+

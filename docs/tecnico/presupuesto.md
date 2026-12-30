@@ -289,3 +289,15 @@ salarios entre centros de otra forma, así que el Resumen PyG enseñaba un 2027 
 fijo copia exactamente las nóminas 2026. Con el cambio, Personal y Resumen PyG comparan contra la misma fuente. El
 resto de cuentas del real sigue saliendo de `pre_real_mes`; cuando A3 tenga el año cerrado, recargar esa tabla.
 
+## v5.8 — Método 2: % anual con curva del año base (30-12-2026)
+Problema: manteniendo el % mes a mes, un mes de poca venta (Tamarindos en marzo) disparaba el coste (de 11 k€ a 55 k€).
+Nuevo modo por defecto para los centros no fijos, `personal2_anual_<CENTRO>` en pre_parametros (ausente o 1 = anual; 0 =
+mes a mes, el modo anterior). En `per2Centro(c)`: coste total = ventas previstas del año × % objetivo
+(`personal2_pct_<CENTRO>`; por defecto el % real del año base **con la subida de convenio incluida**), repartido entre
+los meses con la curva de nóminas del año base corregida al alza desde el mes del cambio de convenio
+(`cambioConvenio()`, `subidaConvenio()`; p. ej. ×1,035 de abril a diciembre). Sin nóminas en el año base, curva de
+ventas previstas. Un importe mensual escrito a mano (pre_personal2.importe) se respeta y el resto del total se reparte
+entre los demás meses con la misma curva (`out.anual` lleva pctObj, pctReal, pctRealSub, subida, mesCambio, total,
+manualT). En la pantalla (`per2-cabecera`): selector «% anual con curva AAAA» / «% mes a mes» y, en anual, el % objetivo
+editable (doble clic = volver al real con subida); la columna «% objetivo» pasa a ser informativa. Sin migración.
+
