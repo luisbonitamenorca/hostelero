@@ -280,3 +280,12 @@ de la misma entidad), repartidas a partes iguales en 12 meses; se cachea en `POO
 edita en la tarjeta y se guarda en `localStorage` con la misma clave que el PyG (`pyg_teso_saldo_<año>`), así ambas
 pantallas enseñan lo mismo en el mismo navegador; valor por defecto `TESO_SALDO_INICIAL`.
 
+## v5.7 — Real del año base: personal desde nóminas (30-12-2026)
+`ensureReal()` carga `pre_real_mes` y, acto seguido, **sustituye** las cuentas 640000000 / 640000001 / 642000000 de cada
+centro por las nóminas de Ratios del año base (`ensureNominas()` → `NOM`): salarios = coste − finiquitos − SS,
+finiquitos y SS tal cual. Marca `REALM.personalDeNominas=true`. Motivo: el real de contabilidad cargado el 22-12 desde
+Sumas y Saldos estaba incompleto (sin diciembre; sin enero en seis centros; Tienda solo marzo-octubre) y repartía los
+salarios entre centros de otra forma, así que el Resumen PyG enseñaba un 2027 «por encima» del real cuando el método
+fijo copia exactamente las nóminas 2026. Con el cambio, Personal y Resumen PyG comparan contra la misma fuente. El
+resto de cuentas del real sigue saliendo de `pre_real_mes`; cuando A3 tenga el año cerrado, recargar esa tabla.
+

@@ -1753,7 +1753,17 @@ function pygCentro(c){
 function pygTodosDe(PC){ const out={}; CENTROS.forEach(c=>{ const p=PC[c]; Object.keys(p).forEach(cta=>{ if(cuentaInfo(cta).tipo==='MERCADO INTERNO') return; const a=(out[cta] ||= Array(13).fill(0)); for(let m=1;m<=12;m++) a[m]=r2(a[m]+p[cta][m]); }); }); return out; }
 function pygTodos(){ const PC={}; CENTROS.forEach(c=>{ PC[c]=pygCentro(c); }); return pygTodosDe(PC); }
 // Real del año base (pre_real_mes) en REALM, una vez por año base
-async function ensureReal(){ const yb=V.base_ejercicio||(V.ejercicio-1); if(REALM&&REALM.ejercicio===yb) return REALM; try{ const rows=await sbAll(`pre_real_mes?ejercicio=eq.${yb}&select=centro,cuenta,mes,importe`); REALM={ejercicio:yb,data:{}}; rows.forEach(r=>{ const a=((REALM.data[r.centro] ||= {})[r.cuenta] ||= Array(13).fill(0)); a[+r.mes]=r2(a[+r.mes]+(+r.importe)); }); }catch(e){ console.warn('sin real',e); REALM={ejercicio:yb,data:{}}; } return REALM; }
+async function ensureReal(){ const yb=V.base_ejercicio||(V.ejercicio-1); if(REALM&&REALM.ejercicio===yb) return REALM; try{ const rows=await sbAll(`pre_real_mes?ejercicio=eq.${yb}&select=centro,cuenta,mes,importe`); REALM={ejercicio:yb,data:{}}; rows.forEach(r=>{ const a=((REALM.data[r.centro] ||= {})[r.cuenta] ||= Array(13).fill(0)); a[+r.mes]=r2(a[+r.mes]+(+r.importe)); }); }catch(e){ console.warn('sin real',e); REALM={ejercicio:yb,data:{}}; }
+  // Personal (640/642) del real: nóminas de Ratios, la misma fuente que la pestaña Personal. El real de contabilidad
+  // (pre_real_mes) venía de una carga de Sumas y Saldos incompleta (sin diciembre, sin enero en varios centros) y con
+  // otro reparto entre centros, y hacía parecer que el presupuesto 2027 subía (30-12-2026).
+  await ensureNominas();
+  if(NOM&&NOM.ejercicio===yb&&Object.keys(NOM.data).length){ REALM.personalDeNominas=true;
+    const todos=new Set([...Object.keys(REALM.data),...Object.keys(NOM.data)]);
+    todos.forEach(c=>{ const d=(REALM.data[c] ||= {}), N=NOM.data[c]; const sal=Array(13).fill(0), fin=Array(13).fill(0), ss=Array(13).fill(0);
+      if(N) for(let m=1;m<=12;m++){ fin[m]=r2(N.fin[m]); ss[m]=r2(N.ss[m]); sal[m]=r2(N.coste[m]-N.fin[m]-N.ss[m]); }
+      d['640000000']=sal; d['640000001']=fin; d['642000000']=ss; }); }
+  return REALM; }
 // Real del año base por cuenta: un centro tal cual; TODOS suma los centros sin mercado interno. null si no hay datos.
 function realResumen(c){ if(!REALM||!Object.keys(REALM.data).length) return null; if(c!=='TODOS') return REALM.data[c]||{}; const out={}; Object.keys(REALM.data).forEach(cc=>Object.keys(REALM.data[cc]).forEach(cta=>{ if(cuentaInfo(cta).tipo==='MERCADO INTERNO') return; const a=(out[cta] ||= Array(13).fill(0)); for(let m=1;m<=12;m++) a[m]=r2(a[m]+REALM.data[cc][cta][m]); })); return out; }
 function hojaPyg(c){ if(!PYGHOJA) return null; if(c!=='TODOS') return PYGHOJA[c]||{}; const out={}; Object.keys(PYGHOJA).forEach(cc=>Object.keys(PYGHOJA[cc]).forEach(cta=>{ if(cuentaInfo(cta).tipo==='MERCADO INTERNO') return; const a=(out[cta] ||= Array(13).fill(0)); for(let m=1;m<=12;m++) a[m]=r2(a[m]+PYGHOJA[cc][cta][m]); })); return out; }
@@ -1770,9 +1780,9 @@ async function renderResumen(){
   await ensureReal();
   const P=todos?pygTodosDe(PC):PC[resCentro], H=realResumen(todos?'TODOS':resCentro);   // H = real del año base (Sumas y Saldos), misma regla de mercado interno
   document.getElementById('res-sub').innerHTML = (todos&&resVista==='negocio')
-    ? 'Un centro por columna, cada uno <b>con</b> sus compras y ventas internas. La columna <b>Elim. interno</b> anula el mercado interno para que la suma de los centros cuadre con el Total. Clic en un grupo para ver sus cuentas. «Real» = Sumas y Saldos del año base (provisional).'
+    ? 'Un centro por columna, cada uno <b>con</b> sus compras y ventas internas. La columna <b>Elim. interno</b> anula el mercado interno para que la suma de los centros cuadre con el Total. Clic en un grupo para ver sus cuentas. «Real» = Sumas y Saldos del año base (provisional); el personal (640/642) del real sale de las nóminas de Ratios, como en la pestaña Personal.'
     : todos
-    ? 'Suma de todos los centros <b>sin mercado interno</b> (compras y ventas internas se anulan entre sí). Ventas desde el detalle diario por familia; compras y personal desde sus pestañas; el resto desde Otros gastos. Clic en un grupo para ver sus cuentas y en una cuenta para ver el <b>detalle por centro</b>. «Real» = Sumas y Saldos del año base (provisional).'
+    ? 'Suma de todos los centros <b>sin mercado interno</b> (compras y ventas internas se anulan entre sí). Ventas desde el detalle diario por familia; compras y personal desde sus pestañas; el resto desde Otros gastos. Clic en un grupo para ver sus cuentas y en una cuenta para ver el <b>detalle por centro</b>. «Real» = Sumas y Saldos del año base (provisional); el personal (640/642) del real sale de las nóminas de Ratios, como en la pestaña Personal.'
     : `Cuenta de resultados de <b>${resCentro}</b>, <b>con</b> sus compras y ventas internas (cuentas 600000101/201 y 700000101/201). Clic en un grupo para ver sus cuentas.`;
   const sum=a=>a.reduce((x,y)=>x+y,0);
   const ctasRes=[...new Set([...Object.keys(P),...(H?Object.keys(H).filter(cta=>/^[67]/.test(cta)&&H[cta].some(x=>x)):[])])];
@@ -1807,7 +1817,7 @@ async function renderResumen(){
       h+=fila(`<td class="sub" style="cursor:pointer" onclick="resExpCta['${cta}']=!resExpCta['${cta}'];renderResumen()">&nbsp;&nbsp;&nbsp;<span class="chip">${oc?'▾':'▸'}</span> ${cta} ${cuentaInfo(cta).descripcion}</td>`,pa,'','',hv);
       if(oc) CENTROS.forEach(c=>{ const a=PC[c][cta], rr=(REALM&&REALM.data[c]&&REALM.data[c][cta])?sum(REALM.data[c][cta]):0; if((!a||!a.some(x=>x))&&!rr) return; h+=fila(`<td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↳ ${c}</td>`,a||Z,'r-centro','',H?rr:null); });
     }); return h; }).join('');
-  let h=`<thead><tr><th>Concepto</th><th>Total ${V.ejercicio}</th>${H?`<th title="Real ${yb} según Sumas y Saldos (provisional hasta conectar el real de Contabilidad)">Real ${yb}</th><th title="Total ${V.ejercicio} menos real ${yb}">Dif</th>`:''}${MS.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>`;
+  let h=`<thead><tr><th>Concepto</th><th>Total ${V.ejercicio}</th>${H?`<th title="Real ${yb}: Sumas y Saldos (provisional); personal 640/642 según nóminas de Ratios">Real ${yb}</th><th title="Total ${V.ejercicio} menos real ${yb}">Dif</th>`:''}${MS.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>`;
   h+=grupoRows(ing)+fila('<td><b>TOTAL INGRESOS</b></td>',tIng,'r-total','',hIng);
   h+=grupoRows(gas)+fila('<td><b>TOTAL GASTOS</b></td>',tGas,'r-total','',hGas);
   h+=fila('<td><b>RESULTADO</b></td>',res,'r-total',``,H?hIng-hGas:null);
@@ -1892,7 +1902,7 @@ function renderResumenNegocio(PC,H,yb){
   const ebitda={cs:res.cs.map((v,i)=>v+gFE.cs[i]-iFE.cs[i]),elim:res.elim+gFE.elim-iFE.elim,tot:res.tot+gFE.tot-iFE.tot,hv:H?res.hv+gFE.hv-iFE.hv:null}; const ventas=row(L.filter(cta=>cuentaInfo(cta).grupo==='7000')), compras=row(L.filter(cta=>['6000','6001'].includes(cuentaInfo(cta).grupo))), personal=row(L.filter(cta=>cuentaInfo(cta).grupo==='6400'));
   const pct=(n,d)=>d?(n/d*100).toFixed(1)+'%':'';
   const pctRow=(label,n,cls='')=>`<tr class="${cls}"><td class="${cls?'':'sub'}">${label}</td><td class="${cls?'acc':'sub'}">${pct(n.tot,ventas.tot)}</td>${H?'<td></td><td></td>':''}${CENTROS.map((c,i)=>`<td class="${cls?'':'sub'}">${pct(n.cs[i],ventas.cs[i])}</td>`).join('')}<td></td></tr>`;
-  let h=`<thead><tr><th>Concepto</th><th>Total ${V.ejercicio}</th>${H?`<th title="Real ${yb} según Sumas y Saldos (provisional)">Real ${yb}</th><th>Dif</th>`:''}${CENTROS.map(c=>`<th>${c}</th>`).join('')}<th title="Eliminación del mercado interno: compras y ventas internas se anulan en el total">Elim. interno</th></tr></thead><tbody>`;
+  let h=`<thead><tr><th>Concepto</th><th>Total ${V.ejercicio}</th>${H?`<th title="Real ${yb}: Sumas y Saldos (provisional); personal 640/642 según nóminas de Ratios">Real ${yb}</th><th>Dif</th>`:''}${CENTROS.map(c=>`<th>${c}</th>`).join('')}<th title="Eliminación del mercado interno: compras y ventas internas se anulan en el total">Elim. interno</th></tr></thead><tbody>`;
   h+=grupoRows(ing)+fila('<td><b>TOTAL INGRESOS</b></td>',tI,'r-total')+grupoRows(gas)+fila('<td><b>TOTAL GASTOS</b></td>',tG,'r-total')+fila('<td><b>RESULTADO</b></td>',res,'r-total');
   h+=pctRow('% resultado s/ventas',res);
   h+=fila('<td title="Resultado antes de amortizaciones (68), intereses (66/76) e impuesto sobre beneficios (630)"><b>EBITDA</b></td>',ebitda,'r-total')+pctRow('% EBITDA s/ventas',ebitda);
