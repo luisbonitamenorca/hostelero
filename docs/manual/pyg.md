@@ -150,3 +150,10 @@ PyG Pruebas no tiene botón de subir datos: si cambias algo en Contabilidad, pul
 - Excel de A3 que no se deja subir o datos de A3 que faltan: a quien lleva la contabilidad en
   administración.
 - Si la pantalla no carga o da errores: dirección, que lo pasará a quien programa Hostelero.
+
+### Nóminas que A3 todavía no ha contabilizado
+Si el Sumas y Saldos no trae el asiento de nóminas de algún mes, PyG Socios rellena el personal (sueldos,
+finiquitos y Seguridad Social) de ese mes con el coste de nóminas de Ratios, y lo avisa con una franja
+ámbar encima de la tabla. Esas filas llevan «(RATIOS)» en la descripción. En cuanto Lucía suba el Sumas
+con el asiento, desaparecen y manda el dato de A3.
+

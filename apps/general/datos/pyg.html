@@ -315,6 +315,7 @@ select,input[type=password],input[type=text]{font-family:inherit}
   </header>
 
   <!-- AVISO DE CONCILIACIÓN 2/6 (detalle proveedor vs saldos Sumas) -->
+  <div id="nom-banner" style="display:none;margin:0 0 10px;padding:9px 14px;border-radius:8px;font-size:12.5px;line-height:1.45;background:rgba(214,158,46,.12);color:#9a6b00"></div>
   <div id="concil-banner" style="display:none;margin:0 0 10px;padding:9px 14px;border-radius:8px;font-size:12.5px;line-height:1.45;cursor:pointer" onclick="toggleConcilDetalle()"></div>
 
   <div class="content">
@@ -560,6 +561,7 @@ let detalle = 'grupo';
 let vistaPyg = 'mensual';
 let modoPresup = 'real';
 let mesHasta = 12; // 1..12 — mes hasta el que se acumulan los datos
+let SYS_EJERCICIO = null; // año de la columna Ejercicio del Sumas y Saldos (lo rellena parseSumasYSaldos)
 let charts = {};
 let expanded = {};      // grupos expandidos en vista grupo (drill-down nivel 1)
 let expandedCta = {};   // cuentas expandidas para mostrar centros de coste (drill-down nivel 2)
@@ -624,7 +626,7 @@ function processWorkbook(buffer, source) {
     renderConcilBanner();
     // Refrescos en vivo desde Ratios (secuenciales para no competir por D.pyg):
     // ventas 700 con el centro correcto + mercado interno.
-    (async () => { await refreshVentasRatios(); await refreshMercadoInterno(); await refreshPresupuestoRatios(); await refreshAjustesPyG(); })();
+    (async () => { await refreshVentasRatios(); await refreshNominasRatios(); await refreshMercadoInterno(); await refreshPresupuestoRatios(); await refreshAjustesPyG(); })();
     const now = new Date();
     setStatus('ok', `Actualizado ${now.toLocaleDateString('es-ES')} ${now.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`);
   } catch(err) {
@@ -773,6 +775,68 @@ async function refreshMercadoInterno() {
     if (D.canales.join(',') !== prev) buildToolbar();
     refresh();
   } catch(e) { /* silencioso: el mercado interno se queda con la hoja del Excel */ }
+}
+
+// =============================================================
+// NÓMINAS (640/642) DE LOS MESES QUE A3 AÚN NO HA CONTABILIZADO (30-12-2026, pedido de Luis)
+// El asiento de nóminas de A3 llega con retraso (a 30-12 falta diciembre). Para cada
+// centro y mes en que el Sumas y Saldos no trae NADA en 640*/642*, se toma el coste de
+// las nóminas de Ratios (tabla `nominas`, coste empresa): 640000000 salarios (coste −
+// finiquitos − SS), 640000001 finiquitos, 642000000 Seguridad Social. Los meses que A3
+// sí tiene se respetan tal cual (es la contabilidad oficial). Las filas añadidas llevan
+// `estimado:true` y «(RATIOS)» en la descripción. Si la consulta falla, no se añade nada.
+// -------------------------------------------------------------
+const NOM_CUENTAS = { sal:'640000000', fin:'640000001', ss:'642000000' };
+async function fetchNominasRatios(anio) {
+  let all = [], off = 0;
+  while (true) {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/nominas?select=canal,mes,coste_total,coste_ss,concepto&anio=eq.${anio}&limit=1000&offset=${off}`, { headers: sbHeaders() });
+    if (!r.ok) return null;
+    const d = await r.json();
+    all = all.concat(d);
+    if (d.length < 1000) break;
+    off += 1000;
+  }
+  if (!all.length) return null;
+  const acc = {}; // canal -> {coste[12], fin[12], ss[12]}
+  all.forEach(n => {
+    const canal = normalizeCanal(n.canal);
+    const mi = Math.min(11, Math.max(0, (parseInt(n.mes, 10) || 1) - 1));
+    const a = acc[canal] || (acc[canal] = { coste:new Array(12).fill(0), fin:new Array(12).fill(0), ss:new Array(12).fill(0) });
+    const ct = parseFloat(n.coste_total) || 0;
+    a.coste[mi] += ct; a.ss[mi] += parseFloat(n.coste_ss) || 0;
+    if (String(n.concepto || '').toLowerCase().startsWith('finiq')) a.fin[mi] += ct;
+  });
+  return acc;
+}
+async function refreshNominasRatios() {
+  try {
+    const anio = SYS_EJERCICIO || new Date().getFullYear();
+    const N = await fetchNominasRatios(anio);
+    if (!N || !D) return;
+    // meses con nómina en A3 por canal (cualquier 640*/642* distinto de 0)
+    const a3 = {}; // canal -> [12] bool
+    D.pyg.forEach(r => { const c = String(r.cuenta); if (!(c.startsWith('640') || c.startsWith('642'))) return;
+      const v = a3[r.canal] || (a3[r.canal] = new Array(12).fill(false));
+      r.mensual.forEach((x, i) => { if (Math.abs(x || 0) > 0.5) v[i] = true; }); });
+    const rows = [], meses = new Set();
+    Object.keys(N).forEach(canal => {
+      const n = N[canal], tiene = a3[canal] || new Array(12).fill(false);
+      const sal = new Array(12).fill(0), fin = new Array(12).fill(0), ss = new Array(12).fill(0);
+      for (let i = 0; i < 12; i++) { if (tiene[i] || n.coste[i] <= 0.5) continue;
+        sal[i] = n.coste[i] - n.fin[i] - n.ss[i]; fin[i] = n.fin[i]; ss[i] = n.ss[i]; meses.add(i + 1); }
+      const mk = (cuenta, desc, mensual) => { const total = mensual.reduce((a,b)=>a+b,0); if (Math.abs(total) > 0.5) rows.push({ cuenta, desc, canal, mensual, total, estimado:true }); };
+      mk(NOM_CUENTAS.sal, 'SUELDOS Y SALARIOS (RATIOS)', sal); mk(NOM_CUENTAS.fin, 'FINIQUITOS (RATIOS)', fin); mk(NOM_CUENTAS.ss, 'SEGURIDAD SOCIAL (RATIOS)', ss);
+    });
+    if (!rows.length) return;
+    D.pyg = D.pyg.filter(r => !r.estimado).concat(rows);
+    D.nominasRatios = { meses:[...meses].sort((a,b)=>a-b), total: rows.reduce((a,r)=>a+r.total,0) };
+    const el = document.getElementById('nom-banner');
+    if (el) { const ms = D.nominasRatios.meses.map(m => MS[m-1]).join(', ');
+      el.innerHTML = `⚠ <strong>Nóminas estimadas desde Ratios</strong> — A3 aún no tiene el asiento de nóminas de <b>${ms}</b>: el personal (640/642) de ${ms.includes(',') ? 'esos meses' : 'ese mes'} sale del coste de nóminas de Ratios (${fmt(D.nominasRatios.total)} €). En cuanto Lucía suba el Sumas con el asiento, se usará el de A3.`;
+      el.style.display = ''; }
+    refresh();
+  } catch(e) { /* silencioso: el personal se queda como viene de A3 */ }
 }
 
 // =============================================================
@@ -1501,6 +1565,8 @@ function parseSumasYSaldos(ws) {
   });
 
   if (cuentaIdx < 0) throw new Error('SUMAS Y SALDOS: no se encuentra columna CUENTA');
+  const ejIdx = headers.findIndex(h => h === 'EJERCICIO');
+  if (ejIdx >= 0) for (let r = hi + 1; r < rows.length; r++) { const y = parseInt(rows[r] && rows[r][ejIdx], 10); if (y > 2000 && y < 2100) { SYS_EJERCICIO = y; break; } }
 
   const result = [];
   for (let r = hi + 1; r < rows.length; r++) {
