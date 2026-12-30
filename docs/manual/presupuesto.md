@@ -144,4 +144,6 @@ sobre las ventas previstas del año (por defecto, el real del año anterior ya c
 módulo reparte ese coste entre los meses con el peso que tuvo cada mes en las nóminas del año anterior. Así un mes de
 poca venta no se dispara. Si escribes el importe de un mes, se respeta y el resto se reparte entre los demás. El modo
 «% mes a mes» sigue disponible en el selector.
+En los centros «por importe fijo», el importe por defecto de cada mes es el coste real del año anterior con la subida
+de convenio aplicada desde abril.
 

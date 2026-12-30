@@ -301,3 +301,9 @@ entre los demás meses con la misma curva (`out.anual` lleva pctObj, pctReal, pc
 manualT). En la pantalla (`per2-cabecera`): selector «% anual con curva AAAA» / «% mes a mes» y, en anual, el % objetivo
 editable (doble clic = volver al real con subida); la columna «% objetivo» pasa a ser informativa. Sin migración.
 
+## v5.9 — Importe fijo con subida de convenio (30-12-2026)
+En `per2Centro(c)` el coste del año base corregido (`costeSub`, ×(1+subida) desde el mes de `cambioConvenio()`) se calcula
+antes de las ramas y se expone en `out.subida`. Los meses/centros **fijos** toman por defecto `costeSub[m]` en vez del
+coste real tal cual (los importes manuales se respetan; doble clic vuelve al real con subida). La cabecera del método 2
+(`per2-cabecera`) muestra en los centros fijos una nota con el total real y el total con subida.
+
