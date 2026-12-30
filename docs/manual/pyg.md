@@ -69,6 +69,12 @@ resultado del año aparece dentro del patrimonio neto.
   - En PyG Socios salen de la hoja de tesorería del Excel.
   - En PyG Pruebas salen de los extractos de los bancos y de los vencimientos pendientes de
     Contabilidad; lo que ya ha pasado de fecha sin pagarse sale como **VENCIDO**.
+- **📋 Presupuesto 2027** (o el año siguiente al actual): la cuenta de resultados presupuestada tal como
+  está guardada en el módulo Presupuesto (versión vigente). Se lee en vivo: lo que se guarde allí se ve
+  aquí al recargar (botón «↻ Actualizar»). Selector de centro (TODOS = sin mercado interno; un centro =
+  con sus compras y ventas internas) y, en TODOS, vista Mensualizado o Por negocio. Clic en un grupo para
+  ver sus cuentas y, en TODOS, en una cuenta para ver el detalle por centro. Lo que esté a medio editar
+  en Presupuesto sin pulsar Guardar no aparece.
 - **🏦 Pool Bonita**: capital pendiente y cuotas de cada préstamo, año a año (en las dos pantallas sale
   del Excel `datos.xlsx`; para actualizarlo, sube una hoja POOL BANCARIO nueva con «Actualizar datos»).
   Datos a cierre de 2026 según los cuadros de amortización de los bancos. Los préstamos de socios

@@ -272,6 +272,7 @@ select,input[type=password],input[type=text]{font-family:inherit}
       <button class="tab active" onclick="showTab('resumen',this)">📊 Resumen</button>
       <button class="tab" onclick="showTab('pyg',this)">📋 PyG completo</button>
       <button class="tab" onclick="showTab('evolucion',this)">📈 Evolución mensual</button>
+      <button class="tab" id="tab-btn-presu" onclick="showTab('presu',this)">📋 Presupuesto</button>
       <button class="tab" onclick="showTab('balance',this)">⚖️ Balance</button>
       <button class="tab" onclick="showTab('tesoreria',this)">💶 Tesorería</button>
       <button class="tab" onclick="showTab('pool',this)">🏦 Pool Bonita</button>
@@ -390,6 +391,21 @@ select,input[type=password],input[type=text]{font-family:inherit}
         <div class="card-title">Ratios</div>
         <div class="card-sub">EBITDA (resultado + amortizaciones + financieros) · Compras = cuentas 600 + 602 sobre ingresos (con ingresos internos) · Personal = cuentas 640 + 642 sobre ingresos</div>
         <div class="tbl-wrap"><table class="pyg" id="tbl-ratios-pyg"></table></div>
+      </div>
+    </div>
+
+    <!-- PRESUPUESTO: módulo Presupuesto (versión vigente), leído en vivo -->
+    <div id="tab-presu" class="section">
+      <div class="metrics" id="presu-metrics" style="grid-template-columns:repeat(6,minmax(0,1fr))"></div>
+      <div class="card" style="margin-top:4px">
+        <div class="card-title" id="presu-title">Presupuesto</div>
+        <div class="card-sub" id="presu-sub">Cuenta de resultados presupuestada, leída en vivo del módulo Presupuesto (versión vigente).</div>
+        <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:8px 0 10px">
+          <div style="display:flex;gap:8px;align-items:center"><span style="font-size:11px;color:var(--muted)">Centro</span><div class="seg" id="presu-seg"></div></div>
+          <div id="presu-vista-group" style="display:flex;gap:8px;align-items:center"><span style="font-size:11px;color:var(--muted)">Vista</span><div class="seg" id="presu-vista"></div></div>
+          <div class="seg"><button onclick="PRESU=null;buildPresu()" title="Volver a leer el módulo Presupuesto">↻ Actualizar</button></div>
+        </div>
+        <div class="tbl-wrap"><table class="pyg" id="tbl-presu"></table></div>
       </div>
     </div>
 
@@ -1715,6 +1731,159 @@ function sumHasta(arr, n) {
   return s;
 }
 
+// =============================================================
+// PRESUPUESTO: la cuenta de resultados del módulo Presupuesto (versión vigente),
+// leída en vivo de la vista v_pre_pyg_mensual. Misma lógica que su pestaña «Resumen PyG»:
+// un centro = con su mercado interno; TODOS = suma de centros sin cuentas de MERCADO INTERNO.
+// =============================================================
+let PRESU = null;   // { ejercicio, nombre, centros, info, PC }  ·  PC[centro][cuenta] = [_, ene..dic]
+let presuCentro = 'TODOS', presuVista = 'mes', presuExp = {}, presuExpCta = {};
+const PRESU_ORDEN = ['BODEGA','BINIFADET','TAMARINDOS','TAMARINDOS BAR','TIRANT','PRODUCCION','TIENDA','ESTRUCTURA'];
+async function presuFetch(path) {
+  let all = [], off = 0;
+  while (true) {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}${path.includes('?') ? '&' : '?'}limit=1000&offset=${off}`, { headers: sbHeaders() });
+    if (!r.ok) throw new Error(`${path.split('?')[0]}: HTTP ${r.status}`);
+    const d = await r.json(); all = all.concat(d);
+    if (d.length < 1000) break; off += 1000;
+  }
+  return all;
+}
+// Ejercicio a enseñar: el presupuesto vigente del año siguiente (el del año en curso ya está en la
+// columna Presupuesto del PyG); si no lo hay, el del año en curso; si tampoco, el último que exista.
+async function cargarPresupuesto() {
+  const anio = new Date().getFullYear();
+  const vers = await presuFetch('pre_versiones?vigente=eq.true&select=ejercicio,nombre&order=ejercicio.asc');
+  if (!vers.length) return null;
+  const v = vers.find(x => x.ejercicio > anio) || vers.find(x => x.ejercicio === anio) || vers[vers.length - 1];
+  const [cuentas, rows] = await Promise.all([
+    presuFetch('pre_cuentas?select=cuenta,descripcion,tipo,grupo,grupo_desc'),
+    presuFetch(`v_pre_pyg_mensual?ejercicio=eq.${v.ejercicio}&select=canal,cuenta,descripcion,mes,importe`),
+  ]);
+  const info = {};
+  cuentas.forEach(c => { info[c.cuenta] = { desc: c.descripcion, grupo: c.grupo, grupoDesc: c.grupo_desc, interno: c.tipo === 'MERCADO INTERNO' }; });
+  const PC = {};
+  rows.forEach(r => {
+    const c = r.canal, cta = String(r.cuenta), m = +r.mes, imp = parseFloat(r.importe) || 0;
+    if (!c || !m || m < 1 || m > 12 || !imp) return;
+    if (!info[cta]) info[cta] = { desc: r.descripcion || cta, grupo: cta.slice(0, 4), grupoDesc: r.descripcion || cta, interno: false };
+    PC[c] = PC[c] || {};
+    PC[c][cta] = PC[c][cta] || Array(13).fill(0);
+    PC[c][cta][m] += imp;
+  });
+  const pos = c => { const i = PRESU_ORDEN.indexOf(c); return i < 0 ? 99 : i; };
+  const centros = Object.keys(PC).sort((a, b) => pos(a) - pos(b) || a.localeCompare(b));
+  PRESU = { ejercicio: v.ejercicio, nombre: v.nombre || 'Presupuesto', centros, info, PC };
+  return PRESU;
+}
+async function buildPresu() {
+  const tbl = document.getElementById('tbl-presu'), met = document.getElementById('presu-metrics');
+  if (!PRESU) {
+    met.innerHTML = '';
+    tbl.innerHTML = '<tbody><tr><td style="text-align:left;color:var(--muted);padding:1rem">Leyendo el módulo Presupuesto…</td></tr></tbody>';
+    try { await cargarPresupuesto(); }
+    catch (e) { console.error(e); tbl.innerHTML = `<tbody><tr><td style="text-align:left;color:var(--red);padding:1rem">No se ha podido leer el presupuesto: ${e.message}</td></tr></tbody>`; return; }
+    if (!PRESU) { tbl.innerHTML = '<tbody><tr><td style="text-align:left;color:var(--muted);padding:1rem">No hay ninguna versión vigente en el módulo Presupuesto.</td></tr></tbody>'; return; }
+  }
+  const P = PRESU, todos = presuCentro === 'TODOS';
+  if (!todos && !P.PC[presuCentro]) presuCentro = 'TODOS';
+  const btn = document.getElementById('tab-btn-presu'); if (btn) btn.textContent = `📋 Presupuesto ${P.ejercicio}`;
+  document.getElementById('presu-title').textContent = `Presupuesto ${P.ejercicio} · ${P.nombre} — ${todos ? 'Global' : presuCentro}`;
+  document.getElementById('presu-seg').innerHTML = ['TODOS', ...P.centros].map(c => `<button class="${c === presuCentro ? 'active' : ''}" onclick="presuCentro='${c}';buildPresu()">${c}</button>`).join('');
+  document.getElementById('presu-vista-group').style.display = todos ? '' : 'none';
+  document.getElementById('presu-vista').innerHTML = [['mes', 'Mensualizado'], ['negocio', 'Por negocio']].map(([k, l]) => `<button class="${k === presuVista ? 'active' : ''}" onclick="presuVista='${k}';buildPresu()">${l}</button>`).join('');
+  document.getElementById('presu-sub').innerHTML = (todos && presuVista === 'negocio')
+    ? 'Un centro por columna, cada uno <b>con</b> sus compras y ventas internas. La columna <b>Elim. interno</b> anula el mercado interno para que la suma de los centros cuadre con el Total. Clic en un grupo para ver sus cuentas. Leído en vivo del módulo Presupuesto (versión vigente): lo que se guarda allí se ve aquí al recargar.'
+    : todos
+    ? 'Suma de todos los centros <b>sin mercado interno</b> (compras y ventas internas se anulan entre sí). Clic en un grupo para ver sus cuentas y en una cuenta para ver el detalle por centro. Leído en vivo del módulo Presupuesto (versión vigente): lo que se guarda allí se ve aquí al recargar.'
+    : `Cuenta de resultados presupuestada de <b>${presuCentro}</b>, <b>con</b> sus compras y ventas internas. Clic en un grupo para ver sus cuentas.`;
+  const sum = a => a.reduce((x, y) => x + y, 0), Z = Array(13).fill(0);
+  const info = c => P.info[c] || { desc: c, grupo: c.slice(0, 4), grupoDesc: c, interno: false };
+  const fueraEbitda = c => /^(68|66|76|630)/.test(c);
+  // Cuenta × mes del ámbito elegido
+  const T = {};
+  if (todos) P.centros.forEach(c => Object.keys(P.PC[c]).forEach(cta => { if (info(cta).interno) return; T[cta] = T[cta] || Array(13).fill(0); for (let m = 1; m <= 12; m++) T[cta][m] += P.PC[c][cta][m]; }));
+  else Object.keys(P.PC[presuCentro]).forEach(cta => { T[cta] = P.PC[presuCentro][cta].slice(); });
+  const ctas = Object.keys(T);
+  const agg = lista => { const a = Array(13).fill(0); lista.forEach(cta => { const p = T[cta] || Z; for (let m = 1; m <= 12; m++) a[m] += p[m]; }); return a; };
+  const grupos = {}; ctas.forEach(cta => { const i = info(cta); const k = i.grupo + '|' + i.grupoDesc; (grupos[k] = grupos[k] || []).push(cta); });
+  const ing = Object.keys(grupos).filter(g => g[0] === '7').sort(), gas = Object.keys(grupos).filter(g => g[0] === '6').sort();
+  const tIng = agg(ing.flatMap(g => grupos[g])), tGas = agg(gas.flatMap(g => grupos[g]));
+  const res = tIng.map((v, i) => v - tGas[i]);
+  const gFE = agg(ctas.filter(c => fueraEbitda(c) && c[0] === '6')), iFE = agg(ctas.filter(c => fueraEbitda(c) && c[0] === '7'));
+  const ebitda = res.map((v, i) => v + gFE[i] - iFE[i]);
+  const ventas = agg(ctas.filter(c => info(c).grupo === '7000')), compras = agg(ctas.filter(c => ['6000', '6001'].includes(info(c).grupo))), personal = agg(ctas.filter(c => info(c).grupo === '6400'));
+  const pct = (n, d) => d ? (n / d * 100).toFixed(1) + '%' : '—';
+  met.innerHTML = `
+    <div class="metric"><div class="m-label">Ingresos ${P.ejercicio}</div><div class="m-value">${fmt(sum(tIng))} €</div><div class="m-delta neu">${todos ? 'sin mercado interno' : 'con mercado interno'}</div></div>
+    <div class="metric"><div class="m-label">Gastos</div><div class="m-value">${fmt(sum(tGas))} €</div><div class="m-delta neu">&nbsp;</div></div>
+    <div class="metric"><div class="m-label">Resultado</div><div class="m-value ${sum(res) >= 0 ? 'pos' : 'neg'}">${fmt(sum(res))} €</div><div class="m-delta neu">${pct(sum(res), sum(ventas))} s/ventas</div></div>
+    <div class="metric" title="Resultado antes de amortizaciones (68), intereses (66/76) e impuesto sobre beneficios (630)"><div class="m-label">EBITDA</div><div class="m-value ${sum(ebitda) >= 0 ? 'pos' : 'neg'}">${fmt(sum(ebitda))} €</div><div class="m-delta neu">${pct(sum(ebitda), sum(ventas))} s/ventas</div></div>
+    <div class="metric"><div class="m-label">Ratio compras</div><div class="m-value">${pct(sum(compras), sum(ventas))}</div><div class="m-delta neu">${fmt(sum(compras))} €</div></div>
+    <div class="metric"><div class="m-label">Ratio personal</div><div class="m-value">${pct(sum(personal), sum(ventas))}</div><div class="m-delta neu">${fmt(sum(personal))} €</div></div>`;
+  if (todos && presuVista === 'negocio') { tbl.innerHTML = presuTablaNegocio(P, info, fueraEbitda); return; }
+  // Tabla mensualizada: Concepto · Total · meses
+  const L = 'text-align:left';
+  const fila = (label, a, cls = '') => `<tr class="${cls}">${label}<td style="font-weight:600;background:var(--acc-cell)">${fmt(sum(a))}</td>${a.slice(1).map(v => `<td>${v ? fmt(v) : ''}</td>`).join('')}</tr>`;
+  const grupoRows = lista => lista.map(g => {
+    const [gid, gd] = g.split('|'), open = presuExp[g];
+    let h = fila(`<td style="${L};cursor:pointer" onclick="presuExp['${g}']=!presuExp['${g}'];buildPresu()">${open ? '▾' : '▸'} <b>${gid}</b> ${gd}</td>`, agg(grupos[g]), 'r-grp');
+    if (open) grupos[g].sort().forEach(cta => {
+      const oc = presuExpCta[cta];
+      h += fila(`<td style="${L};padding-left:24px${todos ? ';cursor:pointer' : ''}"${todos ? ` onclick="presuExpCta['${cta}']=!presuExpCta['${cta}'];buildPresu()"` : ''}>${todos ? (oc ? '▾ ' : '▸ ') : ''}${cta} ${info(cta).desc}</td>`, T[cta] || Z, 'r-det');
+      if (todos && oc) P.centros.forEach(c => { const a = P.PC[c][cta]; if (!a || !a.some(x => x)) return; h += fila(`<td style="${L};padding-left:44px;color:var(--muted)">↳ ${c}</td>`, a, 'r-det'); });
+    });
+    return h;
+  }).join('');
+  const pctRow = (label, n, cls = '') => `<tr class="${cls}"><td style="${L}">${label}</td><td style="background:var(--acc-cell)">${pct(sum(n), sum(ventas))}</td>${MS.map((_, i) => `<td>${ventas[i + 1] ? pct(n[i + 1], ventas[i + 1]) : ''}</td>`).join('')}</tr>`;
+  let h = `<thead><tr><th>Concepto</th><th>Total ${P.ejercicio}</th>${MS.map(m => `<th>${m}</th>`).join('')}</tr></thead><tbody>`;
+  h += grupoRows(ing) + fila(`<td style="${L}"><b>TOTAL INGRESOS</b></td>`, tIng, 'r-total');
+  h += grupoRows(gas) + fila(`<td style="${L}"><b>TOTAL GASTOS</b></td>`, tGas, 'r-total');
+  h += fila(`<td style="${L}"><b>RESULTADO</b></td>`, res, 'r-result');
+  h += pctRow('% resultado s/ventas', res);
+  h += fila(`<td style="${L}" title="Resultado antes de amortizaciones (68), intereses (66/76) e impuesto sobre beneficios (630)"><b>EBITDA</b></td>`, ebitda, 'r-total');
+  h += pctRow('% EBITDA s/ventas', ebitda);
+  h += pctRow('<b>RATIO COMPRAS</b> <span style="color:var(--muted)">compras / ventas</span>', compras, 'r-total');
+  h += pctRow('<b>RATIO PERSONAL</b> <span style="color:var(--muted)">personal / ventas</span>', personal, 'r-total');
+  tbl.innerHTML = h + '</tbody>';
+}
+// Vista «Por negocio»: centros en columnas (con su mercado interno) + eliminación del interno; Total = Σ centros + eliminación
+function presuTablaNegocio(P, info, fueraEbitda) {
+  const sum = a => a.reduce((x, y) => x + y, 0), C = P.centros, L = 'text-align:left';
+  const ctas = new Set(); C.forEach(c => Object.keys(P.PC[c]).forEach(k => ctas.add(k)));
+  const Lc = [...ctas];
+  const grupos = {}; Lc.forEach(cta => { const i = info(cta); const k = i.grupo + '|' + i.grupoDesc; (grupos[k] = grupos[k] || []).push(cta); });
+  const vc = (c, cta) => P.PC[c][cta] ? sum(P.PC[c][cta]) : 0;
+  const row = lista => { const cs = C.map(c => lista.reduce((t, cta) => t + vc(c, cta), 0)); const elim = -lista.filter(cta => info(cta).interno).reduce((t, cta) => t + C.reduce((s, c) => s + vc(c, cta), 0), 0); return { cs, elim, tot: cs.reduce((a, b) => a + b, 0) + elim }; };
+  const addR = (a, b) => ({ cs: a.cs.map((v, i) => v + b.cs[i]), elim: a.elim + b.elim, tot: a.tot + b.tot });
+  const zero = () => ({ cs: C.map(() => 0), elim: 0, tot: 0 });
+  const fila = (label, r, cls = '') => `<tr class="${cls}">${label}<td style="font-weight:600;background:var(--acc-cell)">${fmt(r.tot)}</td>${r.cs.map(v => `<td>${v ? fmt(v) : ''}</td>`).join('')}<td style="color:var(--muted)">${r.elim ? fmt(r.elim) : ''}</td></tr>`;
+  const ing = Object.keys(grupos).filter(g => g[0] === '7').sort(), gas = Object.keys(grupos).filter(g => g[0] === '6').sort();
+  const grupoRows = lista => lista.map(g => {
+    const [gid, gd] = g.split('|'), open = presuExp[g];
+    let h = fila(`<td style="${L};cursor:pointer" onclick="presuExp['${g}']=!presuExp['${g}'];buildPresu()">${open ? '▾' : '▸'} <b>${gid}</b> ${gd}</td>`, row(grupos[g]), 'r-grp');
+    if (open) grupos[g].sort().forEach(cta => { h += fila(`<td style="${L};padding-left:24px">${cta} ${info(cta).desc}</td>`, row([cta]), 'r-det'); });
+    return h;
+  }).join('');
+  const tI = ing.reduce((a, g) => addR(a, row(grupos[g])), zero()), tG = gas.reduce((a, g) => addR(a, row(grupos[g])), zero());
+  const res = { cs: tI.cs.map((v, i) => v - tG.cs[i]), elim: tI.elim - tG.elim, tot: tI.tot - tG.tot };
+  const gFE = row(Lc.filter(c => fueraEbitda(c) && c[0] === '6')), iFE = row(Lc.filter(c => fueraEbitda(c) && c[0] === '7'));
+  const ebitda = { cs: res.cs.map((v, i) => v + gFE.cs[i] - iFE.cs[i]), elim: res.elim + gFE.elim - iFE.elim, tot: res.tot + gFE.tot - iFE.tot };
+  const ventas = row(Lc.filter(c => info(c).grupo === '7000')), compras = row(Lc.filter(c => ['6000', '6001'].includes(info(c).grupo))), personal = row(Lc.filter(c => info(c).grupo === '6400'));
+  const pct = (n, d) => d ? (n / d * 100).toFixed(1) + '%' : '';
+  const pctRow = (label, n, cls = '') => `<tr class="${cls}"><td style="${L}">${label}</td><td style="background:var(--acc-cell)">${pct(n.tot, ventas.tot)}</td>${C.map((c, i) => `<td>${pct(n.cs[i], ventas.cs[i])}</td>`).join('')}<td></td></tr>`;
+  let h = `<thead><tr><th>Concepto</th><th>Total ${P.ejercicio}</th>${C.map(c => `<th>${c}</th>`).join('')}<th title="Eliminación del mercado interno: compras y ventas internas se anulan en el total">Elim. interno</th></tr></thead><tbody>`;
+  h += grupoRows(ing) + fila(`<td style="${L}"><b>TOTAL INGRESOS</b></td>`, tI, 'r-total');
+  h += grupoRows(gas) + fila(`<td style="${L}"><b>TOTAL GASTOS</b></td>`, tG, 'r-total');
+  h += fila(`<td style="${L}"><b>RESULTADO</b></td>`, res, 'r-result');
+  h += pctRow('% resultado s/ventas', res);
+  h += fila(`<td style="${L}" title="Resultado antes de amortizaciones (68), intereses (66/76) e impuesto sobre beneficios (630)"><b>EBITDA</b></td>`, ebitda, 'r-total');
+  h += pctRow('% EBITDA s/ventas', ebitda);
+  h += pctRow('<b>RATIO COMPRAS</b> <span style="color:var(--muted)">compras / ventas</span>', compras, 'r-total');
+  h += pctRow('<b>RATIO PERSONAL</b> <span style="color:var(--muted)">personal / ventas</span>', personal, 'r-total');
+  return h + '</tbody>';
+}
+
 function showTab(id, btn) {
   document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
@@ -1731,6 +1900,7 @@ function showTab(id, btn) {
   if (id === 'tesoreria') buildTesoreria();
   if (id === 'pool')      buildPool();
   if (id === 'poolbini')  buildPoolBini();
+  if (id === 'presu')     buildPresu();
 }
 
 // ---- REFRESH ----
