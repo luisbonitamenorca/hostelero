@@ -499,6 +499,13 @@ select,input[type=password],input[type=text]{font-family:inherit}
         <div class="card-sub">Servicio de la deuda proyectado</div>
         <div class="tbl-wrap"><table class="pyg" id="tbl-pool-cuotas"></table></div>
       </div>
+      <div class="card" id="card-pool-part" style="display:none">
+        <div class="card-title">Préstamo participativo</div>
+        <div class="card-sub">Aparte del pool bancario: no entra en el capital pendiente ni en las cuotas de arriba</div>
+        <div class="tbl-wrap"><table class="pyg" id="tbl-pool-part-capital"></table></div>
+        <div class="card-sub" style="margin-top:12px">Cuotas anuales</div>
+        <div class="tbl-wrap"><table class="pyg" id="tbl-pool-part-cuotas"></table></div>
+      </div>
       <div id="pool-note" style="font-size:11px;color:var(--muted);text-align:right;margin-top:4px"></div>
     </div>
 
@@ -1407,12 +1414,13 @@ function parsePool(ws) {
       if (isAllEmpty) break;
       // Las filas de subtotal tienen "CAPITAL PENDIENTE" o "CUOTAS" en col A en lugar de TIPO=PRÉSTAMO
       const tipo = row[0] ? String(row[0]).toUpperCase().trim() : '';
-      if (tipo !== 'PRÉSTAMO' && tipo !== 'PRESTAMO') {
+      if (!tipo.startsWith('PRÉSTAMO') && !tipo.startsWith('PRESTAMO')) {
         // posible fila subtotal — la guardamos al final
         if (tipo) data.push({_subtotal: true, _label: row[0], raw: row});
         break;
       }
-      data.push({raw: row});
+      // El préstamo participativo (TIPO = PRÉSTAMO PARTICIPATIVO) se enseña aparte
+      data.push({raw: row, participativo: tipo.includes('PARTICIPATIV')});
     }
     return { headers, data };
   };
@@ -3357,8 +3365,10 @@ function buildPool() {
   // Capital pendiente actual = primer año (CAPITAL <año actual>) o segunda columna numérica
   const capHeaders = pool.tablaCapital.headers; // ['TIPO','Nº PRESTAMO','ENTIDAD','VENCIMIENTO','IMPORTE','CAPITAL PENDIENTE','CAPITAL 2025',...]
   const cuoHeaders = pool.tablaCuotas ? pool.tablaCuotas.headers : [];
-  const capData = pool.tablaCapital.data.filter(r => !r._subtotal);
-  const cuoData = pool.tablaCuotas ? pool.tablaCuotas.data.filter(r => !r._subtotal) : [];
+  const capData = pool.tablaCapital.data.filter(r => !r._subtotal && !r.participativo);
+  const cuoData = pool.tablaCuotas ? pool.tablaCuotas.data.filter(r => !r._subtotal && !r.participativo) : [];
+  const partCap = pool.tablaCapital.data.filter(r => r.participativo);
+  const partCuo = pool.tablaCuotas ? pool.tablaCuotas.data.filter(r => r.participativo) : [];
 
   // Capital pendiente total = suma de col "CAPITAL PENDIENTE" (idx 5)
   const idxCapPendiente = capHeaders.indexOf('CAPITAL PENDIENTE');
@@ -3385,7 +3395,7 @@ function buildPool() {
     <div class="metric">
       <div class="m-label">Préstamos vivos</div>
       <div class="m-value">${numPrestamos}</div>
-      <div class="m-delta neu">${[...new Set(capData.map(r => r.raw[2]))].length} entidades</div>
+      <div class="m-delta neu">${[...new Set(capData.map(r => r.raw[2]))].length} entidades${partCap.length ? ` · aparte: ${partCap.length} participativo (${fmtK(sumCol(partCap, 6))})` : ''}</div>
     </div>
     <div class="metric">
       <div class="m-label">Cuotas ${proxAnio || ''}</div>
@@ -3446,8 +3456,15 @@ function buildPool() {
     document.getElementById(tblId).innerHTML = html;
   };
 
-  renderPoolTabla(pool.tablaCapital, 'tbl-pool-capital');
-  renderPoolTabla(pool.tablaCuotas,  'tbl-pool-cuotas');
+  renderPoolTabla({ headers: capHeaders, data: capData }, 'tbl-pool-capital');
+  renderPoolTabla(pool.tablaCuotas ? { headers: cuoHeaders, data: cuoData } : null, 'tbl-pool-cuotas');
+  // Préstamo participativo: tarjeta propia, fuera del pool bancario
+  const cardPart = document.getElementById('card-pool-part');
+  cardPart.style.display = partCap.length ? '' : 'none';
+  if (partCap.length) {
+    renderPoolTabla({ headers: capHeaders, data: partCap }, 'tbl-pool-part-capital');
+    renderPoolTabla(partCuo.length ? { headers: cuoHeaders, data: partCuo } : null, 'tbl-pool-part-cuotas');
+  }
 
   document.getElementById('pool-note').textContent = pool.note || '';
 }
