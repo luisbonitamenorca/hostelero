@@ -1859,7 +1859,18 @@ async function buildPresu() {
 // Saldo disponible a 1 de enero + ingresos − gastos (sin amortizaciones ni intereses) − cuotas de bancos = saldo final,
 // que pasa a ser el saldo disponible del mes siguiente. Las cuotas salen del Pool Bonita (hoja POOL BANCARIO,
 // tabla CUOTAS del ejercicio, solo préstamos bancarios), repartidas por igual en los 12 meses.
-const PRESU_TESO_SALDO_INICIAL = 478000;   // saldo disponible a 1 de enero (dato de Luis, 30-12-2026)
+const PRESU_TESO_SALDO_INICIAL = 478000;   // saldo disponible a 1 de enero por defecto (dato de Luis, 30-12-2026)
+// Editable desde la pantalla; se recuerda en este navegador (localStorage) por ejercicio
+function presuTesoSaldo(ejercicio) {
+  const v = parseFloat(localStorage.getItem('pyg_teso_saldo_' + ejercicio));
+  return isNaN(v) ? PRESU_TESO_SALDO_INICIAL : v;
+}
+function setPresuTesoSaldo(ejercicio, v) {
+  const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.'));
+  if (isNaN(n)) return;
+  localStorage.setItem('pyg_teso_saldo_' + ejercicio, String(n));
+  buildPresu();
+}
 function presuCuotasBancos(ejercicio) {
   const pool = D && D.pool; if (!pool || !pool.tablaCuotas) return null;
   const idx = pool.tablaCuotas.headers.findIndex(h => String(h).toUpperCase().includes('CUOTAS') && String(h).includes(String(ejercicio)));
@@ -1875,11 +1886,13 @@ function presuTesoreria(P, T, tIng, tGas) {
   const gastos = tGas.map((v, i) => v - sinCaja[i]);
   const cuotas = Array(13).fill(0); for (let m = 1; m <= 12; m++) cuotas[m] = (anual || 0) / 12;
   const ini = Array(13).fill(0), fin = Array(13).fill(0);
-  ini[1] = PRESU_TESO_SALDO_INICIAL;
+  const saldo0 = presuTesoSaldo(P.ejercicio);
+  ini[1] = saldo0;
   for (let m = 1; m <= 12; m++) { fin[m] = ini[m] + tIng[m] - gastos[m] - cuotas[m]; if (m < 12) ini[m + 1] = fin[m]; }
   document.getElementById('presu-teso-title').textContent = `Previsión de tesorería ${P.ejercicio}`;
   document.getElementById('presu-teso-sub').innerHTML =
-    `Saldo disponible a 1 de enero: <b>${fmt(PRESU_TESO_SALDO_INICIAL)} €</b>. Cada mes: saldo + ingresos − gastos − cuotas de bancos = saldo final, que pasa al mes siguiente. `
+    `Saldo disponible a 1 de enero: <input type="number" step="1000" value="${Math.round(saldo0)}" style="width:110px;font:inherit;font-weight:600;text-align:right;border:1px solid var(--border-med);border-radius:6px;padding:2px 6px;background:var(--panel);color:var(--text)" onchange="setPresuTesoSaldo(${P.ejercicio}, this.value)" title="Cámbialo para simular; se recuerda en este navegador"> € `
+    + `${saldo0 !== PRESU_TESO_SALDO_INICIAL ? `<a href="#" onclick="setPresuTesoSaldo(${P.ejercicio}, ${PRESU_TESO_SALDO_INICIAL});return false" style="font-size:11px;color:var(--muted)">(volver a ${fmt(PRESU_TESO_SALDO_INICIAL)})</a> ` : ''}Cada mes: saldo + ingresos − gastos − cuotas de bancos = saldo final, que pasa al mes siguiente. `
     + `Los gastos van sin amortizaciones ni intereses (${fmt(sum(sinCaja))} € en el año). `
     + (anual == null ? '<span style="color:var(--red)">Sin pool bancario cargado: cuotas a 0.</span>'
        : `Cuotas de bancos del Pool Bonita ${P.ejercicio}: ${fmt(anual)} €/año, repartidas por igual cada mes.`);

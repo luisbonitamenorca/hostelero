@@ -77,7 +77,7 @@ resultado del año aparece dentro del patrimonio neto.
   en Presupuesto sin pulsar Guardar no aparece. En PyG Socios, debajo (en TODOS · Mensualizado), sale la
   **previsión de tesorería**: saldo disponible al empezar el mes, + ingresos, − gastos (sin amortizaciones
   ni intereses), − cuotas de bancos (las del Pool Bonita del año, a partes iguales cada mes) y saldo final,
-  que pasa al mes siguiente. El saldo de 1 de enero está fijado en el código y se cambia cada ejercicio.
+  que pasa al mes siguiente. El saldo de 1 de enero se puede cambiar en la propia tarjeta para simular escenarios; cada navegador recuerda el suyo y hay un enlace para volver al valor por defecto.
 - **🏦 Pool Bonita**: capital pendiente y cuotas de cada préstamo, año a año (en las dos pantallas sale
   del Excel `datos.xlsx`; para actualizarlo, sube una hoja POOL BANCARIO nueva con «Actualizar datos»).
   Datos a cierre de 2026 según los cuadros de amortización de los bancos. Los préstamos de socios
